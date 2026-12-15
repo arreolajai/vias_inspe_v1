@@ -1,0 +1,27 @@
+{
+  "name": "TrackInspect GIS — Inspección Ferroviaria SICT / ARTF / AREMA",
+  "short_name": "TrackInspect GIS",
+  "description": "Aplicación PWA Offline-First para monitoreo en campo, inspección normativa geométrica e inventario georreferenciado de vías ferroviarias.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "es-MX",
+  "categories": ["utilities", "productivity", "navigation"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

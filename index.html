@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TrackInspect GIS — Inspección Ferroviaria SICT / ARTF / AREMA</title>
+  <meta name="description" content="Sistema GIS Offline-First para inspección normativa, geometría de vía e inventario georreferenciado ferroviario (SICT / ARTF / AREMA)." />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            rail: {
+              50: '#eff6ff',
+              500: '#2563eb',
+              600: '#1d4ed8',
+              900: '#0f172a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Estilos de Alto Contraste -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="h-full bg-slate-100 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-blue-600 selection:text-white overflow-hidden">
+
+  <!-- ======================================================================
+       CONTENEDOR PRINCIPAL RESPONSIVO (SIDEBAR ESCRITORIO + BOTTOM NAV MÓVIL)
+       ====================================================================== -->
+  <div class="flex h-full w-full overflow-hidden">
+
+    <!-- SIDEBAR ESCRITORIO -->
+    <aside class="hidden lg:flex lg:flex-col w-64 shrink-0 bg-slate-900 text-slate-100 border-r border-slate-800 z-30">
+      <!-- Marca -->
+      <div class="px-5 py-4 border-b border-slate-800 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-900/40 shrink-0">
+          <i data-lucide="train-track" class="w-6 h-6 text-white"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="font-extrabold text-base tracking-tight text-white leading-tight">TrackInspect GIS</h1>
+          <p class="text-[11px] font-medium text-blue-300 truncate">SICT • ARTF • AREMA</p>
+        </div>
+      </div>
+
+      <!-- Menú de navegación -->
+      <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="Navegación principal">
+        <button data-view="home" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5 shrink-0"></i>
+          <span>Inicio / Menú Principal</span>
+        </button>
+        <button data-view="map" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="map-pin" class="w-5 h-5 shrink-0"></i>
+          <span>Mapa GIS de Vía</span>
+        </button>
+        <button data-view="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="bar-chart-3" class="w-5 h-5 shrink-0"></i>
+          <span>Tablero Ejecutivo</span>
+        </button>
+        <button data-view="photos" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="camera" class="w-5 h-5 shrink-0"></i>
+          <span>Cámara y Evidencias</span>
+        </button>
+        <button data-view="reports" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="file-text" class="w-5 h-5 shrink-0"></i>
+          <span>Reportes PDF</span>
+        </button>
+        <button data-view="backup" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-300 hover:bg-slate-800 hover:text-white transition">
+          <i data-lucide="database-backup" class="w-5 h-5 shrink-0"></i>
+          <span>Respaldos y Excel</span>
+        </button>
+      </nav>
+
+      <!-- Estado de Red / Contadores Rápidos / Controles -->
+      <div class="p-3 border-t border-slate-800 space-y-2.5">
+        <div class="bg-slate-800/80 rounded-xl p-3 text-xs space-y-1.5 border border-slate-700/60">
+          <div class="flex items-center justify-between">
+            <span class="text-slate-400 font-medium">Almacenamiento</span>
+            <span id="sidebar-offline-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px]">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Offline-First
+            </span>
+          </div>
+          <div class="grid grid-cols-3 gap-1 pt-1 text-center font-mono-tech">
+            <div class="bg-slate-900/70 rounded-lg py-1">
+              <div id="side-count-opt" class="text-emerald-400 font-bold text-sm">0</div>
+              <div class="text-[9px] text-slate-400 uppercase">Óptimo</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg py-1">
+              <div id="side-count-warn" class="text-amber-400 font-bold text-sm">0</div>
+              <div class="text-[9px] text-slate-400 uppercase">Prec.</div>
+            </div>
+            <div class="bg-slate-900/70 rounded-lg py-1">
+              <div id="side-count-crit" class="text-red-400 font-bold text-sm">0</div>
+              <div class="text-[9px] text-slate-400 uppercase">Crítico</div>
+            </div>
+          </div>
+        </div>
+
+        <button id="btn-install-pwa" class="hidden w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shadow">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>Instalar App (PWA)</span>
+        </button>
+
+        <button id="btn-theme-toggle" class="w-full flex items-center justify-between px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition border border-slate-700">
+          <span class="flex items-center gap-2">
+            <i data-lucide="moon" class="w-4 h-4 theme-icon-moon"></i>
+            <i data-lucide="sun" class="w-4 h-4 theme-icon-sun hidden text-amber-400"></i>
+            <span id="theme-label">Modo Oscuro</span>
+          </span>
+          <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">Campo</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ÁREA DE CONTENIDO PRINCIPAL -->
+    <div class="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+
+      <!-- BARRA SUPERIOR MÓVIL / TABLET -->
+      <header class="lg:hidden flex items-center justify-between px-3.5 py-2.5 bg-slate-900 text-white border-b border-slate-800 shrink-0 z-30">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center">
+            <i data-lucide="train-track" class="w-5 h-5 text-white"></i>
+          </div>
+          <div>
+            <div class="font-extrabold text-sm leading-tight">TrackInspect GIS</div>
+            <div class="text-[10px] text-blue-300">SICT / ARTF / AREMA</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span id="mobile-net-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold">Local DB</span>
+          <button id="btn-theme-toggle-mobile" class="p-2 rounded-lg bg-slate-800 text-slate-200" title="Cambiar tema">
+            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- ==================================================================
+           VISTAS PRINCIPALES
+           ================================================================== -->
+      <main class="flex-1 relative overflow-hidden">
+
+        <!-- ==============================================================
+             VISTA 0: MENÚ PRINCIPAL / CENTRO DE OPERACIONES (VISTA INICIAL)
+             ============================================================== -->
+        <section id="view-home" class="view-section absolute inset-0 overflow-y-auto p-4 lg:p-6">
+          <div class="max-w-6xl mx-auto space-y-6 pb-20">
+            <!-- Encabezado de Bienvenida y Resumen de Estado de la Vía -->
+            <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-blue-950 text-white rounded-2xl p-5 lg:p-6 shadow-xl border border-slate-800">
+              <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                <div class="space-y-1">
+                  <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-200 text-[11px] font-bold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                    Centro de Operaciones en Campo • Offline-First (IndexedDB)
+                  </div>
+                  <h2 class="text-2xl lg:text-3xl font-extrabold tracking-tight">TrackInspect GIS</h2>
+                  <p class="text-xs sm:text-sm text-slate-300 max-w-2xl">Monitoreo georreferenciado, inspección geométrica normativa e inventario de superestructura ferroviaria bajo estándares <strong>SICT / ARTF / AREMA</strong>.</p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button data-view="map" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-extrabold flex items-center gap-2 shadow-lg shadow-blue-900/40 transition">
+                    <i data-lucide="map-pin" class="w-4 h-4"></i> Abrir Mapa GIS
+                  </button>
+                  <button id="home-btn-quick-pdf" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-bold flex items-center gap-2 transition">
+                    <i data-lucide="file-text" class="w-4 h-4 text-emerald-400"></i> Dictamen PDF
+                  </button>
+                </div>
+              </div>
+
+              <!-- Resumen Rápido del Estado de la Vía -->
+              <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 mt-5">
+                <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Calidad (ICV)</div>
+                  <div id="home-kpi-icv" class="font-mono-tech text-xl font-extrabold text-sky-400 mt-0.5">--%</div>
+                </div>
+                <div class="bg-slate-800/80 border border-emerald-500/30 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-emerald-300">🟢 Óptimos</div>
+                  <div id="home-kpi-opt" class="font-mono-tech text-xl font-extrabold text-emerald-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-800/80 border border-amber-500/30 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-amber-300">🟡 Precaución</div>
+                  <div id="home-kpi-warn" class="font-mono-tech text-xl font-extrabold text-amber-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-800/80 border border-red-500/40 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-red-300">🔴 Críticos</div>
+                  <div id="home-kpi-crit" class="font-mono-tech text-xl font-extrabold text-red-400 mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Herrajes</div>
+                  <div id="home-kpi-inv" class="font-mono-tech text-xl font-extrabold text-white mt-0.5">0</div>
+                </div>
+                <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3">
+                  <div class="text-[10px] uppercase font-bold text-slate-400">Fotos / Evid.</div>
+                  <div id="home-kpi-photos" class="font-mono-tech text-xl font-extrabold text-white mt-0.5">0</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SECCIÓN 1: ACCESOS DIRECTOS A FORMULARIOS (ACCIONES RÁPIDAS) -->
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                    <i data-lucide="zap" class="w-5 h-5 text-amber-500"></i>
+                    Accesos Directos a Formularios (Acciones Rápidas)
+                  </h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Registra hallazgos, mediciones, herrajes o fotos en un toque sin buscar en el mapa.</p>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                <!-- Formulario 1 -->
+                <button type="button" data-quick-form="location" class="group text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-blue-200 dark:border-blue-900/70 hover:border-blue-500 dark:hover:border-blue-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-600/25 group-hover:scale-105 transition">
+                      <i data-lucide="map-pin-plus" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">Formulario 1</span>
+                  </div>
+                  <div>
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">Nueva Ubicación / Punto KM</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Registrar cadenamiento (KM 000+000), Clase de Vía (1–6), trazado y coordenadas GPS.</p>
+                  </div>
+                </button>
+
+                <!-- Formulario 2 -->
+                <button type="button" data-quick-form="geometry" class="group text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-emerald-200 dark:border-emerald-900/70 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-md shadow-emerald-600/25 group-hover:scale-105 transition">
+                      <i data-lucide="ruler" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300">Formulario 2</span>
+                  </div>
+                  <div>
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">Inspección Geométrica de Vía</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Capturar Escantillón (1,435 mm), Peralte y Alabeo con alertas automáticas SICT/AREMA.</p>
+                  </div>
+                </button>
+
+                <!-- Formulario 3 -->
+                <button type="button" data-quick-form="component" class="group text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-amber-200 dark:border-amber-900/70 hover:border-amber-500 dark:hover:border-amber-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center shadow-md shadow-amber-500/25 group-hover:scale-105 transition">
+                      <i data-lucide="wrench" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-800 dark:text-amber-300">Formulario 3</span>
+                  </div>
+                  <div>
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">Alta de Herrajes / Inventario</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Registrar Riel, Durmientes, Clips, Eclisas, Balasto o Aparatos de Vía (Cambios).</p>
+                  </div>
+                </button>
+
+                <!-- Formulario 4 -->
+                <button type="button" data-quick-form="photo" class="group text-left p-4 rounded-2xl bg-white dark:bg-slate-900 border-2 border-red-200 dark:border-red-900/70 hover:border-red-500 dark:hover:border-red-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="w-11 h-11 rounded-xl bg-red-600 text-white flex items-center justify-center shadow-md shadow-red-600/25 group-hover:scale-105 transition">
+                      <i data-lucide="camera" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-red-100 dark:bg-red-900/50 text-red-700 dark:text-red-300">Formulario 4</span>
+                  </div>
+                  <div>
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">Captura con Recuadro Rojo/Amarillo</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Abrir cámara o galería y anotar fallas con recuadros flotantes y notas técnicas.</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- SECCIÓN 2: MÓDULOS PRINCIPALES DE LA APLICACIÓN -->
+            <div class="space-y-3">
+              <div>
+                <h3 class="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="grid-2x2" class="w-5 h-5 text-blue-600"></i>
+                  Módulos de TrackInspect GIS
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Accede directamente a cualquier área operativa del sistema.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <button type="button" data-view="map" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-500 dark:hover:border-blue-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition">
+                    <i data-lucide="map-pin" class="w-6 h-6"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-base text-slate-900 dark:text-white">Mapa GIS de Vía</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Explorar tramos, pines de criticidad, capas Calle/Satélite, GPS vivo y precarga offline.</p>
+                  </div>
+                </button>
+
+                <button type="button" data-view="dashboard" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-500 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0 group-hover:bg-indigo-600 group-hover:text-white transition">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-base text-slate-900 dark:text-white">Tablero Ejecutivo</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">KPIs de calidad de vía, perfil de escantillón, 4 gráficas interactivas y Top 5 críticos.</p>
+                  </div>
+                </button>
+
+                <button type="button" data-view="photos" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-red-500 dark:hover:border-red-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-2xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center shrink-0 group-hover:bg-red-600 group-hover:text-white transition">
+                    <i data-lucide="images" class="w-6 h-6"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-base text-slate-900 dark:text-white">Cámara y Evidencias</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Galería central de hallazgos fotográficos con recuadros rojos/amarillos y notas técnicas.</p>
+                  </div>
+                </button>
+
+                <button type="button" data-view="reports" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-emerald-500 dark:hover:border-emerald-500 shadow-sm hover:shadow-md transition flex items-start gap-4">
+                  <div class="w-12 h-12 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 group-hover:bg-emerald-600 group-hover:text-white transition">
+                    <i data-lucide="file-text" class="w-6 h-6"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-base text-slate-900 dark:text-white">Reportes PDF</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Generar dictámenes técnicos SICT/AREMA con KPIs, tablas GPS y anexo fotográfico.</p>
+                  </div>
+                </button>
+
+                <button type="button" data-view="backup" class="group text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-500 dark:hover:border-amber-500 shadow-sm hover:shadow-md transition flex items-start gap-4 sm:col-span-2 lg:col-span-2">
+                  <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:bg-amber-500 group-hover:text-slate-950 transition">
+                    <i data-lucide="database-backup" class="w-6 h-6"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="font-extrabold text-base text-slate-900 dark:text-white">Respaldos y Excel (.json / .xlsx)</div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Exportar respaldos comprimidos LZ-String, fusionar con bulkPut inteligente, gestionar libros Excel y caché de teselas offline.</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             VISTA 1: MAPA GIS INTERACTIVO
+             ============================================================== -->
+        <section id="view-map" class="view-section hidden absolute inset-0 flex flex-col">
+          <!-- Barra de herramientas flotante sobre el mapa -->
+          <div class="bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800 px-3 py-2 z-20 flex flex-wrap items-center gap-2 shadow-sm">
+            <!-- Búsqueda rápida -->
+            <div class="relative flex-1 min-w-[170px] max-w-xs">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="map-search" type="text" placeholder="Buscar KM, Línea, Subdiv..." class="w-full pl-9 pr-3 py-1.5 text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 focus:ring-2 focus:ring-blue-500 outline-none font-medium" />
+            </div>
+
+            <!-- Filtro de Estado -->
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <button data-map-filter="all" class="map-filter-btn px-2.5 py-1 rounded-md bg-white dark:bg-slate-700 shadow-sm text-slate-900 dark:text-white">Todos</button>
+              <button data-map-filter="optimo" class="map-filter-btn px-2 py-1 rounded-md text-emerald-700 dark:text-emerald-400 hover:bg-white/60 dark:hover:bg-slate-700/60" title="Óptimo">🟢</button>
+              <button data-map-filter="precaucion" class="map-filter-btn px-2 py-1 rounded-md text-amber-700 dark:text-amber-400 hover:bg-white/60 dark:hover:bg-slate-700/60" title="Precaución">🟡</button>
+              <button data-map-filter="critico" class="map-filter-btn px-2 py-1 rounded-md text-red-700 dark:text-red-400 hover:bg-white/60 dark:hover:bg-slate-700/60" title="Crítico">🔴</button>
+            </div>
+
+            <!-- Selector de Capa Calle / Satélite -->
+            <div class="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold">
+              <button id="btn-layer-street" class="px-2.5 py-1 rounded-md bg-blue-600 text-white shadow-sm flex items-center gap-1">
+                <i data-lucide="map" class="w-3.5 h-3.5"></i> Calle
+              </button>
+              <button id="btn-layer-satellite" class="px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-700 flex items-center gap-1">
+                <i data-lucide="satellite" class="w-3.5 h-3.5"></i> Satélite
+              </button>
+            </div>
+
+            <!-- Botón GPS en tiempo real -->
+            <button id="btn-gps-locate" class="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+              <i data-lucide="crosshair" class="w-4 h-4 text-sky-400"></i>
+              <span class="hidden sm:inline">GPS Vivo</span>
+            </button>
+
+            <!-- Botón Precargar Mapa de Zona (Offline Z13–Z16) -->
+            <button id="btn-preload-map" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition" title="Descargar teselas de zoom 13 a 16 del área visible para uso offline">
+              <i data-lucide="cloud-download" class="w-4 h-4 shrink-0"></i>
+              <span>Precargar Mapa de Zona</span>
+              <span id="badge-cached-tiles" class="hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-800/70 text-[10px] font-mono-tech">0</span>
+            </button>
+
+            <!-- Botón Agregar Punto -->
+            <button id="btn-new-location" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition ml-auto">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>Nuevo Punto</span>
+            </button>
+
+            <!-- Botón Ajustar Vista a Todos los Pines -->
+            <button id="btn-fit-bounds" class="p-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200" title="Encuadrar toda la línea">
+              <i data-lucide="maximize-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Contenedor del Mapa + Indicador GPS + Drawer -->
+          <div class="relative flex-1 overflow-hidden">
+            <div id="map"></div>
+
+            <!-- Banner de ayuda clic en mapa -->
+            <div id="map-hint-pill" class="absolute top-3 left-1/2 -translate-x-1/2 z-[400] bg-slate-900/90 text-white text-xs font-semibold px-3.5 py-1.5 rounded-full shadow-lg border border-slate-700 flex items-center gap-2 pointer-events-none">
+              <i data-lucide="mouse-pointer-click" class="w-3.5 h-3.5 text-amber-400"></i>
+              <span>Haz clic en cualquier punto del mapa para registrar una nueva ubicación ferroviaria</span>
+            </div>
+
+            <!-- Panel flotante de Progreso de Precarga de Mapa Offline (Z13-Z16) -->
+            <div id="preload-progress-card" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-[450] w-[92%] max-w-md bg-slate-900/95 text-white p-3.5 rounded-2xl shadow-2xl border border-emerald-500/60 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <i data-lucide="cloud-download" class="w-4 h-4 text-emerald-400 shrink-0 animate-bounce"></i>
+                  <span id="preload-progress-title" class="text-xs font-extrabold truncate">Precargando Mapa Offline (Zoom 13–16)...</span>
+                </div>
+                <button id="btn-cancel-preload" class="px-2 py-0.5 rounded-md bg-red-600/90 hover:bg-red-600 text-[11px] font-bold shrink-0">Cancelar</button>
+              </div>
+              <div class="w-full h-2.5 bg-slate-700 rounded-full overflow-hidden">
+                <div id="preload-progress-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 0%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[11px] font-mono-tech text-slate-300">
+                <span id="preload-progress-counts">0 / 0 teselas</span>
+                <span id="preload-progress-pct" class="font-bold text-emerald-400">0%</span>
+              </div>
+              <div id="preload-progress-detail" class="text-[10px] text-slate-400">Guardando en caché dedicado (IndexedDB permanece intacto).</div>
+            </div>
+
+            <!-- Panel flotante de Telemetría GPS -->
+            <div id="gps-status-card" class="hidden absolute bottom-4 left-3 z-[400] bg-slate-900/95 text-white px-3.5 py-2.5 rounded-xl shadow-xl border border-sky-500/50 text-xs font-mono-tech space-y-0.5 max-w-xs">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-sky-400 font-bold flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-sky-400 animate-ping"></span> GPS ACTIVO
+                </span>
+                <button id="btn-gps-register-here" class="text-[11px] bg-blue-600 hover:bg-blue-500 px-2 py-0.5 rounded font-sans font-bold">Registrar aquí</button>
+              </div>
+              <div id="gps-coords-text" class="text-slate-100 font-bold">Lat: --, Lon: --</div>
+              <div id="gps-accuracy-text" class="text-emerald-400 text-[11px]">Precisión: ±-- m</div>
+            </div>
+
+            <!-- Leyenda de criticidad -->
+            <div class="hidden sm:flex absolute bottom-4 right-24 z-[400] bg-white/95 dark:bg-slate-900/95 backdrop-blur px-3 py-2 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700 items-center gap-3 text-xs font-bold">
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 border-2 border-white shadow"></span> Óptimo</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-500 border-2 border-white shadow"></span> Precaución</span>
+              <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-600 border-2 border-white shadow"></span> Crítico</span>
+            </div>
+
+            <!-- PANEL LATERAL / MODAL DESLIZABLE DE DETALLE DE UBICACIÓN -->
+            <div id="location-drawer" class="hidden absolute inset-y-0 right-0 w-full sm:w-[460px] lg:w-[500px] bg-white dark:bg-slate-900 border-l-2 border-slate-300 dark:border-slate-700 shadow-2xl z-[500] flex flex-col drawer-enter">
+              <!-- Cabecera del Drawer -->
+              <div class="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 shrink-0">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span id="drawer-km" class="font-mono-tech text-lg font-extrabold text-slate-900 dark:text-white">KM 000+000</span>
+                      <span id="drawer-status-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wide">ÓPTIMO</span>
+                    </div>
+                    <p id="drawer-subtitle" class="text-xs font-semibold text-slate-600 dark:text-slate-400 mt-0.5 truncate">Línea M • División Norte</p>
+                    <p id="drawer-coords" class="text-[11px] font-mono-tech text-slate-500 dark:text-slate-400 mt-1"></p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button id="drawer-btn-edit" class="p-2 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-blue-900/40 text-slate-700 dark:text-slate-200" title="Editar ubicación">
+                      <i data-lucide="pencil" class="w-4 h-4"></i>
+                    </button>
+                    <button id="drawer-btn-pdf" class="p-2 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 text-slate-700 dark:text-slate-200" title="Exportar dictamen PDF de este punto">
+                      <i data-lucide="file-down" class="w-4 h-4"></i>
+                    </button>
+                    <button id="drawer-btn-delete" class="p-2 rounded-lg bg-slate-200/80 dark:bg-slate-800 hover:bg-red-100 dark:hover:bg-red-900/40 text-red-600 dark:text-red-400" title="Eliminar ubicación">
+                      <i data-lucide="trash-2" class="w-4 h-4"></i>
+                    </button>
+                    <button id="drawer-btn-close" class="p-2 rounded-lg bg-slate-900 dark:bg-slate-700 text-white hover:bg-slate-700" title="Cerrar panel">
+                      <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Pestañas del Drawer -->
+                <div class="grid grid-cols-3 gap-1.5 mt-3 bg-slate-200/80 dark:bg-slate-800 p-1 rounded-xl text-xs font-bold">
+                  <button data-drawer-tab="geometry" class="drawer-tab-btn py-1.5 rounded-lg bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm">Geometría</button>
+                  <button data-drawer-tab="inventory" class="drawer-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-400">Inventario <span id="drawer-inv-count" class="ml-0.5 text-[10px] opacity-80">(0)</span></button>
+                  <button data-drawer-tab="photos" class="drawer-tab-btn py-1.5 rounded-lg text-slate-600 dark:text-slate-400">Fotos <span id="drawer-photo-count" class="ml-0.5 text-[10px] opacity-80">(0)</span></button>
+                </div>
+              </div>
+
+              <!-- Contenido del Drawer -->
+              <div class="flex-1 overflow-y-auto p-4 space-y-4">
+                <!-- TAB 1: GEOMETRÍA Y RESUMEN -->
+                <div id="drawer-tab-geometry" class="drawer-tab-panel space-y-4">
+                  <div class="grid grid-cols-3 gap-2.5">
+                    <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                      <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Escantillón</div>
+                      <div id="drawer-val-gauge" class="font-mono-tech text-lg font-extrabold mt-0.5">1435 mm</div>
+                      <div id="drawer-diff-gauge" class="text-[11px] font-bold text-slate-500">±0 mm</div>
+                    </div>
+                    <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                      <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Peralte</div>
+                      <div id="drawer-val-peralte" class="font-mono-tech text-lg font-extrabold mt-0.5">0 mm</div>
+                      <div class="text-[11px] text-slate-500">Máx. 152 mm</div>
+                    </div>
+                    <div class="p-3 rounded-xl border-2 border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60">
+                      <div class="text-[10px] font-bold uppercase text-slate-500 dark:text-slate-400">Alabeo</div>
+                      <div id="drawer-val-alabeo" class="font-mono-tech text-lg font-extrabold mt-0.5">0 mm</div>
+                      <div class="text-[11px] text-slate-500">Nivelación</div>
+                    </div>
+                  </div>
+
+                  <!-- Alertas Normativas Automáticas -->
+                  <div id="drawer-normative-alerts" class="space-y-2"></div>
+
+                  <!-- Ficha Técnica de Vía -->
+                  <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 text-xs space-y-2 bg-white dark:bg-slate-800/40">
+                    <h4 class="font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 text-[11px]">Clasificación Normativa SICT / ARTF</h4>
+                    <div class="grid grid-cols-2 gap-y-2 gap-x-3">
+                      <div><span class="text-slate-500">Clase de Vía:</span> <strong id="drawer-clase" class="text-slate-900 dark:text-white"></strong></div>
+                      <div><span class="text-slate-500">Trazado:</span> <strong id="drawer-trazado" class="text-slate-900 dark:text-white"></strong></div>
+                      <div><span class="text-slate-500">Vel. Máx. Carga:</span> <strong id="drawer-vmax" class="font-mono-tech text-slate-900 dark:text-white"></strong></div>
+                      <div><span class="text-slate-500">Inspección:</span> <strong id="drawer-fecha" class="text-slate-900 dark:text-white"></strong></div>
+                      <div class="col-span-2"><span class="text-slate-500">Inspector:</span> <strong id="drawer-inspector" class="text-slate-900 dark:text-white"></strong></div>
+                    </div>
+                    <div class="pt-2 border-t border-slate-200 dark:border-slate-700">
+                      <div class="text-slate-500 font-semibold mb-1">Notas Generales de Campo:</div>
+                      <p id="drawer-notas" class="text-slate-800 dark:text-slate-200 leading-relaxed"></p>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TAB 2: INVENTARIO DE SUPERESTRUCTURA Y HERRAJES -->
+                <div id="drawer-tab-inventory" class="drawer-tab-panel hidden space-y-3">
+                  <div class="flex items-center justify-between">
+                    <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Herrajes y Superestructura</h4>
+                    <button id="drawer-btn-add-comp" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                      <i data-lucide="plus" class="w-3.5 h-3.5"></i> Agregar Componente
+                    </button>
+                  </div>
+                  <div id="drawer-inventory-list" class="space-y-2.5"></div>
+                </div>
+
+                <!-- TAB 3: FOTOS, RECUADROS Y NOTAS TÉCNICAS -->
+                <div id="drawer-tab-photos" class="drawer-tab-panel hidden space-y-3">
+                  <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                      <i data-lucide="camera" class="w-4 h-4"></i>
+                      <span>Tomar Foto</span>
+                      <input id="input-camera-drawer" type="file" accept="image/*" capture="environment" class="hidden" />
+                    </label>
+                    <label class="cursor-pointer flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white text-xs font-bold shadow-sm transition">
+                      <i data-lucide="image-plus" class="w-4 h-4"></i>
+                      <span>Desde Galería</span>
+                      <input id="input-gallery-drawer" type="file" accept="image/*" multiple class="hidden" />
+                    </label>
+                  </div>
+                  <div id="drawer-photos-list" class="space-y-3"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             VISTA 2: TABLERO EJECUTIVO (DASHBOARD DE KPIs Y ANALÍTICA)
+             ============================================================== -->
+        <section id="view-dashboard" class="view-section hidden absolute inset-0 overflow-y-auto p-4 lg:p-6 space-y-5">
+          <!-- Encabezado y Filtros Globales -->
+          <div class="flex flex-col xl:flex-row xl:items-end justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+            <div>
+              <h2 class="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="activity" class="w-6 h-6 text-blue-600"></i>
+                Tablero Ejecutivo de Calidad de Vía
+              </h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Sincronizado en tiempo real con IndexedDB • Normativa SICT / ARTF / AREMA</p>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end">
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Línea / División</label>
+                <select id="dash-filter-linea" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2">
+                  <option value="all">Todas las líneas</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Clase de Vía</label>
+                <select id="dash-filter-clase" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2">
+                  <option value="all">Todas (1–6)</option>
+                  <option value="1">Clase 1</option>
+                  <option value="2">Clase 2</option>
+                  <option value="3">Clase 3</option>
+                  <option value="4">Clase 4</option>
+                  <option value="5">Clase 5</option>
+                  <option value="6">Clase 6</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Desde</label>
+                <input id="dash-filter-from" type="date" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Hasta</label>
+                <input id="dash-filter-to" type="date" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2 py-1.5" />
+              </div>
+              <button id="dash-filter-reset" class="col-span-2 sm:col-span-1 px-3 py-2 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-200 transition">
+                Limpiar
+              </button>
+            </div>
+          </div>
+
+          <!-- 4 TARJETAS KPI -->
+          <div id="dashboard-kpi-grid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-2 border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Índice de Calidad (ICV)</span>
+                <div class="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+                  <i data-lucide="gauge" class="w-5 h-5"></i>
+                </div>
+              </div>
+              <div id="kpi-icv" class="text-3xl font-extrabold font-mono-tech mt-2 text-slate-900 dark:text-white">--%</div>
+              <div id="kpi-icv-sub" class="text-xs text-slate-500 mt-1">Ponderación geometría + herrajes</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-2 border-red-200 dark:border-red-900/60 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-red-700 dark:text-red-400">Puntos Críticos Activos</span>
+                <div class="w-9 h-9 rounded-xl bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400 flex items-center justify-center">
+                  <i data-lucide="alert-octagon" class="w-5 h-5"></i>
+                </div>
+              </div>
+              <div id="kpi-critical" class="text-3xl font-extrabold font-mono-tech mt-2 text-red-600 dark:text-red-400">0</div>
+              <div id="kpi-critical-sub" class="text-xs text-slate-500 mt-1">0 en precaución preventiva</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-2 border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Integridad de Sujeción</span>
+                <div class="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                  <i data-lucide="shield-check" class="w-5 h-5"></i>
+                </div>
+              </div>
+              <div id="kpi-fastening" class="text-3xl font-extrabold font-mono-tech mt-2 text-emerald-600 dark:text-emerald-400">--%</div>
+              <div id="kpi-fastening-sub" class="text-xs text-slate-500 mt-1">Clips, placas y tirafondos activos</div>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border-2 border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase text-slate-500 dark:text-slate-400">Cobertura Inspeccionada</span>
+                <div class="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                  <i data-lucide="route" class="w-5 h-5"></i>
+                </div>
+              </div>
+              <div id="kpi-coverage" class="text-3xl font-extrabold font-mono-tech mt-2 text-slate-900 dark:text-white">0 km</div>
+              <div id="kpi-coverage-sub" class="text-xs text-slate-500 mt-1">0 puntos • 0 fotos anotadas</div>
+            </div>
+          </div>
+
+          <!-- 4 GRÁFICAS INTERACTIVAS (Chart.js) -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <!-- Gráfica 1: Fallas por KM (Barras Apiladas) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="font-bold text-sm text-slate-900 dark:text-white">1. Distribución de Fallas por Kilómetro</h3>
+                  <p class="text-[11px] text-slate-500">Haz clic en cualquier barra para centrar el mapa en ese KM</p>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">Interactiva</span>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-km-faults"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfica 2: Estado General Superestructura (Dona) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="mb-3">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">2. Estado General de la Superestructura</h3>
+                <p class="text-[11px] text-slate-500">Proporción de puntos evaluados por nivel normativo</p>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-status-donut"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfica 3: Incidencia por Categoría (Barras Horizontales) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="mb-3">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">3. Incidencia por Categoría de Componente</h3>
+                <p class="text-[11px] text-slate-500">Ranking de hallazgos (Críticos + Precaución) por tipo de herraje/vía</p>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-category-rank"></canvas>
+              </div>
+            </div>
+
+            <!-- Gráfica 4: Perfil de Escantillón / Trocha (Línea con Bandas) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div class="mb-3">
+                <h3 class="font-bold text-sm text-slate-900 dark:text-white">4. Perfil de Escantillón / Trocha (mm)</h3>
+                <p class="text-[11px] text-slate-500">Medición de campo vs. Nominal 1,435 mm y límites críticos (1,422 / 1,460 mm)</p>
+              </div>
+              <div class="h-64 relative">
+                <canvas id="chart-gauge-profile"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- TABLA DE ATENCIÓN PRIORITARIA (TOP 5) -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div class="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 class="font-extrabold text-sm text-slate-900 dark:text-white flex items-center gap-2">
+                  <i data-lucide="siren" class="w-4 h-4 text-red-600"></i>
+                  Atención Prioritaria — Top 5 Hallazgos Críticos Recientes
+                </h3>
+                <p class="text-[11px] text-slate-500">Incluye evidencia fotográfica anotada con recuadros y acceso directo al mapa GIS</p>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 uppercase text-[10px] font-extrabold border-b border-slate-200 dark:border-slate-700">
+                  <tr>
+                    <th class="px-4 py-3">Evidencia</th>
+                    <th class="px-4 py-3">Cadenamiento / Línea</th>
+                    <th class="px-4 py-3">Trocha / Alabeo</th>
+                    <th class="px-4 py-3">Hallazgo / Acción Recomendada</th>
+                    <th class="px-4 py-3 text-right">Ubicación</th>
+                  </tr>
+                </thead>
+                <tbody id="priority-table-body" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="h-6"></div>
+        </section>
+
+        <!-- ==============================================================
+             VISTA 3: MÓDULO DE CÁMARA, RECUADROS Y EVIDENCIAS
+             ============================================================== -->
+        <section id="view-photos" class="view-section hidden absolute inset-0 overflow-y-auto p-4 lg:p-6 space-y-5">
+          <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="camera" class="w-6 h-6 text-blue-600"></i>
+                Cámara de Campo, Recuadros Flotantes y Notas Técnicas
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">Captura o selecciona fotos, dibuja recuadros Rojos (Crítico) o Amarillos (Preventivo) y vincula notas al punto GPS.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="photos-target-location" class="text-xs font-bold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></select>
+              <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="camera" class="w-4 h-4"></i> Cámara
+                <input id="input-camera-global" type="file" accept="image/*" capture="environment" class="hidden" />
+              </label>
+              <label class="cursor-pointer px-3.5 py-2 rounded-lg bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="upload" class="w-4 h-4"></i> Galería
+                <input id="input-gallery-global" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button data-photo-filter="all" class="photo-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-blue-600 text-white">Todas</button>
+            <button data-photo-filter="critico" class="photo-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700">🔴 Críticas</button>
+            <button data-photo-filter="precaucion" class="photo-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700">🟡 Precaución</button>
+            <button data-photo-filter="optimo" class="photo-filter-btn px-3 py-1.5 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700">🟢 Óptimo</button>
+          </div>
+
+          <div id="global-photos-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-8"></div>
+        </section>
+
+        <!-- ==============================================================
+             VISTA 4: GENERADOR DE REPORTES PROFESIONALES EN PDF
+             ============================================================== -->
+        <section id="view-reports" class="view-section hidden absolute inset-0 overflow-y-auto p-4 lg:p-6 space-y-5">
+          <div class="max-w-4xl mx-auto space-y-5">
+            <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="file-text" class="w-6 h-6 text-blue-600"></i>
+                Generador de Dictámenes Técnicos en PDF
+              </h2>
+              <p class="text-xs text-slate-500 mt-1">Exporta reportes ejecutivos con encabezado normativo SICT/ARTF/AREMA, KPIs, gráficas del tablero, coordenadas GPS, tabla de inventario y anexo fotográfico con recuadros rojos/amarillos.</p>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 mt-5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Ubicación específica</label>
+                  <select id="rep-filter-location" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+                    <option value="all">Todas las ubicaciones</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Nivel de Criticidad</label>
+                  <select id="rep-filter-status" class="w-full text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2">
+                    <option value="all">Todos los niveles</option>
+                    <option value="critico">Solo Críticos (🔴)</option>
+                    <option value="warn_crit">Críticos y Precaución (🔴 + 🟡)</option>
+                    <option value="optimo">Solo Óptimos (🟢)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Tramo KM (ej. 10 a 40)</label>
+                  <div class="flex items-center gap-1.5">
+                    <input id="rep-km-min" type="number" step="0.1" placeholder="KM Min" class="w-1/2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2" />
+                    <input id="rep-km-max" type="number" step="0.1" placeholder="KM Max" class="w-1/2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Fecha Desde</label>
+                  <input id="rep-date-from" type="date" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Fecha Hasta</label>
+                  <input id="rep-date-to" type="date" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Título del Dictamen</label>
+                  <input id="rep-title" type="text" value="Dictamen Técnico de Inspección Ferroviaria" class="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2" />
+                </div>
+              </div>
+
+              <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap gap-4 text-xs font-semibold">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="rep-inc-charts" type="checkbox" checked class="rounded text-blue-600 w-4 h-4" />
+                  <span>Incluir KPIs y Gráficas del Tablero</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="rep-inc-inventory" type="checkbox" checked class="rounded text-blue-600 w-4 h-4" />
+                  <span>Incluir Tabla Normativa de Inventario</span>
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="rep-inc-photos" type="checkbox" checked class="rounded text-blue-600 w-4 h-4" />
+                  <span>Incluir Anexo Fotográfico con Recuadros y Notas</span>
+                </label>
+              </div>
+
+              <!-- Resumen de Vista Previa -->
+              <div id="rep-preview-summary" class="mt-5 p-4 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs space-y-1">
+                  <div class="font-extrabold text-slate-900 dark:text-white">Alcance del Dictamen Seleccionado:</div>
+                  <div id="rep-scope-text" class="text-slate-600 dark:text-slate-300">Calculando registros...</div>
+                </div>
+                <button id="btn-generate-pdf" class="px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-extrabold flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25 transition shrink-0">
+                  <i data-lucide="file-down" class="w-5 h-5"></i>
+                  <span>Generar y Descargar PDF</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==============================================================
+             VISTA 5: RESPALDOS TOTALES E IMPORTACIÓN/EXPORTACIÓN EXCEL
+             ============================================================== -->
+        <section id="view-backup" class="view-section hidden absolute inset-0 overflow-y-auto p-4 lg:p-6 space-y-5">
+          <div class="max-w-5xl mx-auto space-y-5 pb-8">
+            <div>
+              <h2 class="text-xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                <i data-lucide="database-backup" class="w-6 h-6 text-blue-600"></i>
+                Respaldos Locales Comprimidos e Intercambio con Excel (.xlsx)
+              </h2>
+              <p class="text-xs text-slate-500 mt-0.5">100% procesamiento en el dispositivo sin internet. Comprimido con LZ-String y hojas de cálculo con SheetJS.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <!-- Tarjeta 1: Respaldos Comprimidos JSON (LZ-String) -->
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4">
+                <div>
+                  <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+                      <i data-lucide="hard-drive-download" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                      <h3 class="font-extrabold text-base">Respaldo Completo de Seguridad (.json)</h3>
+                      <p class="text-xs text-slate-500">Incluye ubicaciones, geometría, inventarios, historial y fotos anotadas (LZ-String).</p>
+                    </div>
+                  </div>
+
+                  <div id="db-stats-box" class="mt-4 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-3 gap-2 text-center text-xs">
+                    <div>
+                      <div id="stat-locs" class="font-mono-tech font-extrabold text-lg">0</div>
+                      <div class="text-slate-500 text-[10px] uppercase">Ubicaciones</div>
+                    </div>
+                    <div>
+                      <div id="stat-inv" class="font-mono-tech font-extrabold text-lg">0</div>
+                      <div class="text-slate-500 text-[10px] uppercase">Herrajes</div>
+                    </div>
+                    <div>
+                      <div id="stat-photos" class="font-mono-tech font-extrabold text-lg">0</div>
+                      <div class="text-slate-500 text-[10px] uppercase">Fotos</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="space-y-2.5 pt-2">
+                  <button id="btn-export-backup" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    Exportar Respaldo Completo (.json comprimido)
+                  </button>
+
+                  <div class="p-3 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                      Al seleccionar un archivo <code>.json</code> verás una vista previa antes de elegir <strong>Fusionar</strong> o <strong>Reemplazar</strong>.
+                    </div>
+                    <label class="cursor-pointer w-full py-2.5 px-4 rounded-lg bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition">
+                      <i data-lucide="upload" class="w-4 h-4"></i>
+                      Importar Respaldo (.json)
+                      <input id="input-import-backup" type="file" accept=".json,application/json" class="hidden" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tarjeta 2: Gestión en Excel (.xlsx) -->
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between space-y-4">
+                <div>
+                  <div class="flex items-center gap-3 mb-2">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                      <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                      <h3 class="font-extrabold text-base">Gestión en Microsoft Excel (.xlsx)</h3>
+                      <p class="text-xs text-slate-500">Hojas separadas: <code>Ubicaciones_Via</code>, <code>Inventario_Herrajes</code> y <code>Hallazgos_Criticos</code>.</p>
+                    </div>
+                  </div>
+                  <ul class="mt-3 text-xs text-slate-600 dark:text-slate-400 space-y-1.5 list-disc pl-5">
+                    <li>Exporta todo el inventario georreferenciado y mediciones para auditorías SICT/ARTF.</li>
+                    <li>Descarga la plantilla vacía para carga masiva de nuevos tramos ferroviarios.</li>
+                    <li>Importa libros Excel validando automáticamente alertas de escantillón y durmientes.</li>
+                  </ul>
+                </div>
+
+                <div class="space-y-2.5 pt-2">
+                  <button id="btn-export-excel" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition">
+                    <i data-lucide="sheet" class="w-4 h-4"></i>
+                    Exportar Libro Completo a Excel (.xlsx)
+                  </button>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <button id="btn-download-template" class="py-2.5 px-3 rounded-xl border-2 border-emerald-600/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                      <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+                      Plantilla Vacía (.xlsx)
+                    </button>
+                    <label class="cursor-pointer py-2.5 px-3 rounded-xl bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition">
+                      <i data-lucide="file-up" class="w-4 h-4"></i>
+                      Importar Excel (.xlsx)
+                      <input id="input-import-excel" type="file" accept=".xlsx,.xls" class="hidden" />
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Tarjeta 3: Caché Offline de Mapas y Datos de Prueba -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs space-y-0.5">
+                  <div class="font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                    <i data-lucide="map" class="w-4 h-4 text-emerald-600"></i>
+                    Caché Offline de Teselas de Mapa
+                  </div>
+                  <div id="backup-tile-cache-info" class="text-slate-500">0 teselas guardadas en caché local. Limpiar teselas nunca borra IndexedDB.</div>
+                </div>
+                <button id="btn-clear-tile-cache" class="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold shrink-0 transition">
+                  Limpiar Teselas
+                </button>
+              </div>
+
+              <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="text-xs">
+                  <div class="font-extrabold text-slate-900 dark:text-white">Restablecer Datos Semilla (Línea M / División Norte)</div>
+                  <div class="text-slate-500">Vuelve a cargar los 5 puntos ferroviarios normativos de ejemplo con inventarios y fotografías anotadas.</div>
+                </div>
+                <button id="btn-reset-seed" class="px-4 py-2 rounded-xl border border-amber-500 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30 text-xs font-bold shrink-0 transition">
+                  Restablecer Datos Demo
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- BARRA INFERIOR TÁCTIL MÓVIL / TABLET -->
+      <nav class="lg:hidden grid grid-cols-6 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shrink-0 z-30 pb-safe" aria-label="Navegación móvil">
+        <button data-view="home" class="mobile-nav-item active flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="layout-dashboard" class="w-5 h-5 mb-0.5"></i><span>Inicio</span>
+        </button>
+        <button data-view="map" class="mobile-nav-item flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="map-pin" class="w-5 h-5 mb-0.5"></i><span>Mapa</span>
+        </button>
+        <button data-view="dashboard" class="mobile-nav-item flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="bar-chart-3" class="w-5 h-5 mb-0.5"></i><span>KPIs</span>
+        </button>
+        <button data-view="photos" class="mobile-nav-item flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="camera" class="w-5 h-5 mb-0.5"></i><span>Fotos</span>
+        </button>
+        <button data-view="reports" class="mobile-nav-item flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="file-text" class="w-5 h-5 mb-0.5"></i><span>PDF</span>
+        </button>
+        <button data-view="backup" class="mobile-nav-item flex flex-col items-center justify-center py-2 text-[10px] font-bold text-slate-500">
+          <i data-lucide="database-backup" class="w-5 h-5 mb-0.5"></i><span>Datos</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 1: CREAR / EDITAR UBICACIÓN FERROVIARIA Y GEOMETRÍA
+       ====================================================================== -->
+  <div id="modal-location" class="hidden fixed inset-0 z-[1000] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-2xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="map-pin-plus" class="w-5 h-5 text-blue-400"></i>
+          <h3 id="modal-loc-title" class="font-extrabold text-sm">Registrar Ubicación Ferroviaria</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-location"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-location" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <input type="hidden" id="loc-id" />
+
+        <!-- Identificación ferroviaria -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Línea *</label>
+            <input id="loc-linea" required type="text" placeholder="Ej. Línea M" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">División *</label>
+            <input id="loc-division" required type="text" placeholder="Ej. División Norte" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Subdivisión</label>
+            <input id="loc-subdivision" type="text" placeholder="Ej. Subdiv. Monterrey" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Cadenamiento (KM 000+000) *</label>
+            <input id="loc-km" required type="text" placeholder="KM 025+300" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Clase de Vía (SICT / ARTF) *</label>
+            <select id="loc-clase" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+              <option value="1">Clase 1 (Carga 16 km/h)</option>
+              <option value="2">Clase 2 (Carga 40 km/h)</option>
+              <option value="3">Clase 3 (Carga 64 km/h)</option>
+              <option value="4" selected>Clase 4 (Carga 96 km/h)</option>
+              <option value="5">Clase 5 (Carga 128 km/h)</option>
+              <option value="6">Clase 6 (Carga 177 km/h)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Tipo de Trazado *</label>
+            <select id="loc-trazado" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold">
+              <option value="Tangente">Tangente</option>
+              <option value="Curva circular">Curva circular</option>
+              <option value="Espiral">Espiral</option>
+              <option value="Puente">Puente</option>
+              <option value="Paso a nivel">Paso a nivel</option>
+              <option value="Escape/Ladero">Escape/Ladero</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Coordenadas GPS -->
+        <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block font-bold mb-1">Latitud *</label>
+            <input id="loc-lat" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Longitud *</label>
+            <input id="loc-lon" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+          </div>
+          <button type="button" id="btn-loc-use-gps" class="py-2 px-3 rounded-lg bg-slate-900 dark:bg-blue-600 hover:opacity-90 text-white font-bold flex items-center justify-center gap-1.5">
+            <i data-lucide="crosshair" class="w-4 h-4"></i> Usar GPS actual
+          </button>
+        </div>
+
+        <!-- Mediciones Geométricas de Campo -->
+        <div class="p-3.5 rounded-xl border-2 border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-blue-800 dark:text-blue-300 uppercase tracking-wide text-[11px]">Mediciones Geométricas de Campo (SICT / AREMA)</span>
+            <span class="font-mono-tech text-[11px] font-bold text-slate-500">Estándar: 1,435 mm</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Escantillón / Trocha (mm) *</label>
+              <input id="loc-escantillon" required type="number" step="1" value="1435" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Sobreelevación / Peralte (mm)</label>
+              <input id="loc-peralte" type="number" step="1" value="0" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Alabeo / Nivelación (mm)</label>
+              <input id="loc-alabeo" type="number" step="1" value="0" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+          </div>
+          <!-- Previsualización en vivo de alertas normativas -->
+          <div id="loc-geometry-live-alert" class="text-xs"></div>
+        </div>
+
+        <!-- Inspector, Fecha y Notas -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Inspector Responsable</label>
+            <input id="loc-inspector" type="text" placeholder="Ej. Ing. Carlos Mendoza" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Fecha de Inspección</label>
+            <input id="loc-fecha" type="date" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold mb-1">Notas Técnicas Generales</label>
+          <textarea id="loc-notas" rows="2" placeholder="Observaciones de campo, restricciones o boletín de precaución..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" class="modal-close-btn px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-location">Cancelar</button>
+          <button type="submit" data-save-action="another" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">Guardar y agregar otro</button>
+          <button type="submit" data-save-action="map" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold shadow-sm">Ver en el Mapa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 2: AGREGAR / EDITAR COMPONENTE DE INVENTARIO NORMATIVO
+       ====================================================================== -->
+  <div id="modal-component" class="hidden fixed inset-0 z-[1000] bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="wrench" class="w-5 h-5 text-amber-400"></i>
+          <h3 id="modal-comp-title" class="font-extrabold text-sm">Registrar Componente de Superestructura</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-component"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-component" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <input type="hidden" id="comp-id" />
+
+        <div>
+          <label class="block font-bold mb-1">Ubicación Ferroviaria (Punto KM) *</label>
+          <select id="comp-location-id" required class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-extrabold"></select>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Categoría de Superestructura *</label>
+            <select id="comp-categoria" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-extrabold">
+              <option value="Riel">Riel (AREMA)</option>
+              <option value="Durmiente">Durmiente</option>
+              <option value="Sujecion">Sistema de Sujeción</option>
+              <option value="Balasto">Balasto y Subrasante</option>
+              <option value="Cambio">Aparato de Vía (Cambio)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Estado Físico Evaluado *</label>
+            <select id="comp-estado" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-extrabold">
+              <option value="optimo">🟢 Óptimo / Operativo</option>
+              <option value="precaucion">🟡 Precaución / Preventivo</option>
+              <option value="critico">🔴 Crítico / Riesgo</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold mb-1">ID de Pieza / Lote *</label>
+            <input id="comp-pieza-id" required type="text" placeholder="Ej. RL-136-001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Fabricante</label>
+            <input id="comp-fabricante" type="text" placeholder="Ej. Pandrol / ITISA" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Cantidad</label>
+            <input id="comp-cantidad" type="number" min="1" value="1" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold" />
+          </div>
+        </div>
+
+        <!-- Campos normativos dinámicos según categoría -->
+        <div id="comp-dynamic-fields" class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-3"></div>
+
+        <!-- Alerta normativa automática de componente -->
+        <div id="comp-live-alert"></div>
+
+        <div>
+          <label class="block font-bold mb-1">Notas Técnicas del Componente</label>
+          <textarea id="comp-notas" rows="2" placeholder="Observaciones específicas, desgaste medido o historial de reemplazo..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" class="modal-close-btn px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-component">Cancelar</button>
+          <button type="submit" data-save-action="another" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">Guardar y agregar otro</button>
+          <button type="submit" data-save-action="map" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold shadow-sm">Ver en el Mapa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 3: EDITOR FOTOGRÁFICO CON RECUADROS FLOTANTES (CANVAS HTML5)
+       ====================================================================== -->
+  <div id="modal-photo-editor" class="hidden fixed inset-0 z-[1100] bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-6xl rounded-2xl border border-slate-300 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[95vh] flex flex-col">
+      <!-- Header -->
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="scan-line" class="w-5 h-5 text-red-400"></i>
+          <div>
+            <h3 class="font-extrabold text-sm">Editor Visual de Evidencia — Recuadros Flotantes (Rojo / Amarillo)</h3>
+            <p id="editor-location-label" class="text-[11px] text-slate-300">KM 000+000</p>
+          </div>
+        </div>
+        <button class="modal-close-btn p-1.5 rounded-lg hover:bg-slate-800" data-close="modal-photo-editor"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- Cuerpo: Lienzo a la izquierda, Controles y Notas a la derecha -->
+      <div class="flex-1 overflow-y-auto grid grid-cols-1 lg:grid-cols-12">
+        <!-- Columna Canvas (7 cols) -->
+        <div class="lg:col-span-7 p-4 bg-slate-100 dark:bg-slate-950 flex flex-col gap-3 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800">
+          <!-- Barra de herramientas de dibujo -->
+          <div class="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm text-xs font-bold">
+            <button type="button" id="tool-box-red" class="editor-tool-btn px-3 py-1.5 rounded-lg bg-red-600 text-white flex items-center gap-1.5 shadow-sm">
+              <span class="w-3 h-3 rounded-sm bg-white/30 border-2 border-white"></span> Recuadro Rojo (Crítico)
+            </button>
+            <button type="button" id="tool-box-yellow" class="editor-tool-btn px-3 py-1.5 rounded-lg bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-amber-300 border border-amber-400 flex items-center gap-1.5">
+              <span class="w-3 h-3 rounded-sm bg-amber-400 border border-amber-700"></span> Recuadro Amarillo (Preventivo)
+            </button>
+            <button type="button" id="tool-select" class="editor-tool-btn px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+              <i data-lucide="move" class="w-3.5 h-3.5"></i> Mover / Redimensionar
+            </button>
+            <div class="flex items-center gap-1 ml-auto">
+              <button type="button" id="tool-undo" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700" title="Deshacer último recuadro">
+                <i data-lucide="undo-2" class="w-4 h-4"></i>
+              </button>
+              <button type="button" id="tool-clear" class="p-1.5 rounded-lg bg-slate-200 dark:bg-slate-800 hover:bg-red-100 text-red-600" title="Limpiar todos los recuadros">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Lienzo HTML5 -->
+          <div class="flex-1 flex items-center justify-center bg-slate-200/80 dark:bg-slate-900 rounded-xl p-2 min-h-[260px] overflow-hidden">
+            <canvas id="photo-canvas"></canvas>
+          </div>
+
+          <!-- Editor rápido del recuadro seleccionado -->
+          <div id="selected-box-controls" class="hidden bg-white dark:bg-slate-900 p-2.5 rounded-xl border-2 border-blue-500 flex flex-wrap items-center gap-2 text-xs">
+            <span class="font-extrabold text-blue-600 dark:text-blue-400">Recuadro activo:</span>
+            <input id="box-label-input" type="text" placeholder="Etiqueta corta (ej. Fractura sapo, Clip faltante)" class="flex-1 min-w-[160px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1.5 font-semibold" />
+            <button type="button" id="btn-box-toggle-color" class="px-2.5 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 font-bold">Cambiar Color</button>
+            <button type="button" id="btn-box-delete" class="px-2.5 py-1.5 rounded-lg bg-red-600 text-white font-bold">Eliminar</button>
+          </div>
+
+          <!-- Lista compacta de recuadros -->
+          <div id="editor-boxes-list" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+        </div>
+
+        <!-- Columna Notas Técnicas (5 cols) -->
+        <form id="form-photo-notes" class="lg:col-span-5 p-4 space-y-3 text-xs flex flex-col justify-between">
+          <div class="space-y-3">
+            <h4 class="font-extrabold uppercase tracking-wider text-slate-500 text-[11px] flex items-center gap-1.5">
+              <i data-lucide="clipboard-list" class="w-4 h-4 text-blue-600"></i>
+              Notas Técnicas Vinculadas a la Fotografía
+            </h4>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold mb-1">Componente Relacionado</label>
+                <select id="photo-component" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-semibold"></select>
+              </div>
+              <div>
+                <label class="block font-bold mb-1">Severidad del Hallazgo</label>
+                <select id="photo-severidad" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-2 font-extrabold">
+                  <option value="critico">🔴 Crítico (Falla / Riesgo)</option>
+                  <option value="precaucion">🟡 Precaución (Preventivo)</option>
+                  <option value="optimo">🟢 Óptimo (Registro visual)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold mb-1">Hallazgos Detectados *</label>
+              <textarea id="photo-hallazgo" required rows="2" placeholder="Describe la anomalía, fractura, desgaste o componente faltante..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold mb-1">Causa Probable</label>
+              <input id="photo-causa" type="text" placeholder="Ej. Fatiga por impacto dinámico, falta de drenaje..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2" />
+            </div>
+
+            <div>
+              <label class="block font-bold mb-1">Acción Correctiva Recomendada</label>
+              <textarea id="photo-accion" rows="2" placeholder="Ej. Emitir boletín de precaución, reemplazar durmientes y reajustar trocha..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold mb-1">Responsable / Cuadrilla</label>
+              <input id="photo-responsable" type="text" placeholder="Ej. Brigada Mantenimiento Norte" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <button type="button" class="modal-close-btn px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-photo-editor">Cancelar</button>
+            <button type="submit" data-save-action="another" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center gap-1.5 shadow-md shrink-0 whitespace-nowrap">
+              <i data-lucide="plus-circle" class="w-4 h-4 shrink-0"></i>
+              <span>Guardar y agregar otro</span>
+            </button>
+            <button type="submit" data-save-action="map" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold flex items-center gap-1.5 shadow-md shrink-0 whitespace-nowrap">
+              <i data-lucide="map-pin" class="w-4 h-4 shrink-0"></i>
+              <span>Ver en el Mapa</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 4: VISOR AMPLIADO DE FOTO ANOTADA
+       ====================================================================== -->
+  <div id="modal-photo-viewer" class="hidden fixed inset-0 z-[1100] bg-slate-950/90 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-4xl rounded-2xl border border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between">
+        <div id="viewer-title" class="font-extrabold text-sm">Evidencia Fotográfica</div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-photo-viewer"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <img id="viewer-img" src="" alt="Evidencia anotada" class="w-full max-h-[55vh] object-contain rounded-xl bg-slate-950 border border-slate-700" />
+        <div id="viewer-details" class="text-xs space-y-2 bg-slate-50 dark:bg-slate-800/80 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700"></div>
+        <div class="flex items-center justify-end gap-2">
+          <button id="viewer-btn-edit" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold flex items-center gap-1.5">
+            <i data-lucide="edit-3" class="w-4 h-4"></i> Re-editar Recuadros
+          </button>
+          <button id="viewer-btn-map" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold flex items-center gap-1.5">
+            <i data-lucide="map-pin" class="w-4 h-4"></i> Ver en Mapa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 5: CONFIRMACIÓN DE PRECARGA DE ZONA DE MAPA (ZOOM 13–16)
+       ====================================================================== -->
+  <div id="modal-preload-map" class="hidden fixed inset-0 z-[1100] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="cloud-download" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="font-extrabold text-sm">Precargar Mapa de Zona (Zoom 13–16)</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-preload-map"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div id="preload-modal-summary" class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-1.5"></div>
+
+        <div class="space-y-1.5">
+          <label class="block font-bold text-slate-700 dark:text-slate-300">Capa a precargar en caché offline:</label>
+          <select id="preload-layer-choice" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-bold">
+            <option value="current">Solo capa visible actual</option>
+            <option value="street">Mapa de Calles (Esri World Street Map)</option>
+            <option value="satellite">Imagen Satelital (Esri World Imagery)</option>
+            <option value="both">Ambas capas (Calle + Satélite)</option>
+          </select>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-[11px] text-blue-900 dark:text-blue-200">
+          Las teselas se guardan en <code>trackinspect-map-tiles-v1</code> con estrategia <strong>Cache-First</strong>. Tus registros y fotos en <strong>IndexedDB (Dexie)</strong> nunca se modifican ni borran.
+        </div>
+
+        <div class="flex flex-col gap-2 pt-1">
+          <button id="btn-preload-start-visible" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold flex items-center justify-center gap-2 shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span id="btn-preload-start-label">Iniciar Precarga (Zoom 13–16)</span>
+          </button>
+          <button id="btn-preload-zoom-center" class="hidden w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold flex items-center justify-center gap-2 shadow-sm transition">
+            <i data-lucide="zoom-in" class="w-4 h-4"></i>
+            <span>Acercar a Zoom 13 en el centro y precargar zona</span>
+          </button>
+          <button type="button" class="modal-close-btn w-full py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-preload-map">Cancelar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 6: CONFIRMACIÓN DE IMPORTACIÓN DE RESPALDO (.JSON)
+       ====================================================================== -->
+  <div id="modal-backup-import" class="hidden fixed inset-0 z-[1150] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="database-backup" class="w-5 h-5 text-indigo-400"></i>
+          <h3 class="font-extrabold text-sm">Confirmar Importación de Respaldo</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-backup-import"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs">
+        <!-- Información del archivo seleccionado -->
+        <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-600 dark:text-slate-400">Archivo seleccionado:</span>
+            <span id="import-preview-filename" class="font-mono-tech font-extrabold text-slate-900 dark:text-white truncate max-w-[240px]">respaldo.json</span>
+          </div>
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-bold text-slate-600 dark:text-slate-400">Fecha de exportación:</span>
+            <span id="import-preview-date" class="font-mono-tech text-slate-700 dark:text-slate-300">--</span>
+          </div>
+        </div>
+
+        <!-- Conteo previo del contenido del respaldo -->
+        <div>
+          <div class="font-extrabold text-[11px] uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">Contenido detectado en el respaldo:</div>
+          <div class="grid grid-cols-3 gap-2.5 text-center">
+            <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
+              <div id="import-preview-locs" class="font-mono-tech text-2xl font-extrabold text-blue-700 dark:text-blue-400">0</div>
+              <div class="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mt-0.5">Ubicaciones</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+              <div id="import-preview-inv" class="font-mono-tech text-2xl font-extrabold text-emerald-700 dark:text-emerald-400">0</div>
+              <div class="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mt-0.5">Inventario</div>
+            </div>
+            <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800">
+              <div id="import-preview-photos" class="font-mono-tech text-2xl font-extrabold text-amber-700 dark:text-amber-400">0</div>
+              <div class="text-[10px] font-bold uppercase text-slate-600 dark:text-slate-300 mt-0.5">Fotografías</div>
+            </div>
+          </div>
+          <div id="import-preview-current-note" class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center"></div>
+        </div>
+
+        <!-- Paso 1: Botones principales (Fusionar vs Reemplazar) -->
+        <div id="import-step-choose" class="space-y-2.5 pt-1">
+          <button id="btn-confirm-import-merge" type="button" class="w-full p-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-left shadow-md transition flex items-start gap-3">
+            <i data-lucide="git-merge" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div>
+              <div class="font-extrabold text-xs">Fusionar con datos actuales (Recomendado)</div>
+              <div class="text-[11px] text-emerald-100 font-normal mt-0.5">Conserva todos los registros actuales, agrega los nuevos y actualiza coincidencias por ID solo si el respaldo es más reciente (<code>bulkPut</code> inteligente).</div>
+            </div>
+          </button>
+
+          <button id="btn-request-import-replace" type="button" class="w-full p-3 rounded-xl border-2 border-red-300 dark:border-red-800 bg-red-50/70 dark:bg-red-950/30 hover:bg-red-100 dark:hover:bg-red-950/60 text-red-900 dark:text-red-200 text-left transition flex items-start gap-3">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5"></i>
+            <div>
+              <div class="font-extrabold text-xs">Reemplazar toda la base de datos</div>
+              <div class="text-[11px] opacity-85 font-normal mt-0.5">Borra todos los datos locales de IndexedDB y los sobrescribe con el contenido exacto de este respaldo.</div>
+            </div>
+          </button>
+
+          <button type="button" class="modal-close-btn w-full py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-backup-import">Cancelar</button>
+        </div>
+
+        <!-- Paso 2: Segunda confirmación de advertencia para Reemplazo Total -->
+        <div id="import-step-replace-confirm" class="hidden p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border-2 border-red-500 space-y-3">
+          <div class="flex items-start gap-2.5">
+            <i data-lucide="octagon-alert" class="w-6 h-6 text-red-600 dark:text-red-400 shrink-0"></i>
+            <div class="space-y-1">
+              <div class="font-extrabold text-red-800 dark:text-red-200 text-xs uppercase">Advertencia: Reemplazo total irreversible</div>
+              <p class="text-[11px] text-red-900 dark:text-red-200 leading-relaxed">
+                Se eliminarán permanentemente todas las ubicaciones, piezas de inventario, fotografías e historial actuales de este dispositivo y se sustituirán por el archivo seleccionado. ¿Deseas continuar?
+              </p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="btn-cancel-replace-step" type="button" class="py-2.5 px-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-slate-800 dark:text-slate-200">
+              Volver
+            </button>
+            <button id="btn-confirm-import-replace" type="button" class="py-2.5 px-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold shadow-sm">
+              Sí, reemplazar todo
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 7: FORMULARIO 2 — INSPECCIÓN GEOMÉTRICA DE VÍA (RÁPIDA)
+       ====================================================================== -->
+  <div id="modal-geometry" class="hidden fixed inset-0 z-[1050] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-xl rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i data-lucide="ruler" class="w-5 h-5 text-emerald-400"></i>
+          <h3 class="font-extrabold text-sm">Inspección Geométrica de Vía (SICT / ARTF / AREMA)</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-geometry"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form id="form-geometry" class="p-5 overflow-y-auto space-y-4 text-xs">
+        <div class="flex items-end gap-2">
+          <div class="flex-1">
+            <label class="block font-bold mb-1">Punto Ferroviario a Inspeccionar *</label>
+            <select id="geom-location-id" required class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-extrabold"></select>
+          </div>
+          <button type="button" id="btn-geom-new-loc" class="px-3 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-bold shrink-0">+ Punto Nuevo</button>
+        </div>
+
+        <div class="p-3.5 rounded-xl border-2 border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/40 dark:bg-emerald-950/20 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-emerald-800 dark:text-emerald-300 uppercase tracking-wide text-[11px]">Mediciones de Campo</span>
+            <span id="geom-class-info" class="font-mono-tech text-[11px] font-bold text-slate-500">Estándar: 1,435 mm</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block font-bold mb-1">Escantillón / Trocha (mm) *</label>
+              <input id="geom-escantillon" required type="number" step="1" value="1435" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Sobreelevación / Peralte (mm)</label>
+              <input id="geom-peralte" type="number" step="1" value="0" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Alabeo / Nivelación (mm)</label>
+              <input id="geom-alabeo" type="number" step="1" value="0" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 font-extrabold text-sm" />
+            </div>
+          </div>
+          <div id="geom-live-alert" class="text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold mb-1">Inspector</label>
+            <input id="geom-inspector" type="text" placeholder="Ej. Ing. Carlos Mendoza" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+          <div>
+            <label class="block font-bold mb-1">Fecha de Medición</label>
+            <input id="geom-fecha" type="date" class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 font-semibold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold mb-1">Observaciones de Geometría</label>
+          <textarea id="geom-notas" rows="2" placeholder="Hallazgos de nivelación, alineamiento o necesidad de boletín de precaución..." class="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" class="modal-close-btn px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 font-bold" data-close="modal-geometry">Cancelar</button>
+          <button type="submit" data-save-action="another" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm">Guardar y agregar otro</button>
+          <button type="submit" data-save-action="map" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold shadow-sm">Ver en el Mapa</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       MODAL 8: FORMULARIO 4 — SELECTOR RÁPIDO DE CAPTURA FOTOGRÁFICA
+       ====================================================================== -->
+  <div id="modal-quick-photo" class="hidden fixed inset-0 z-[1050] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 bg-slate-900 text-white flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="camera" class="w-5 h-5 text-red-400"></i>
+          <h3 class="font-extrabold text-sm">Captura Fotográfica con Recuadro Rojo/Amarillo</h3>
+        </div>
+        <button class="modal-close-btn p-1 rounded-lg hover:bg-slate-800" data-close="modal-quick-photo"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-5 space-y-4 text-xs">
+        <div>
+          <label class="block font-bold mb-1">Selecciona el Punto KM para vincular la fotografía:</label>
+          <select id="quick-photo-location-id" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2.5 font-extrabold"></select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="cursor-pointer py-3.5 px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold flex flex-col items-center justify-center gap-1.5 shadow-md transition">
+            <i data-lucide="camera" class="w-6 h-6"></i>
+            <span>Abrir Cámara</span>
+            <input id="input-camera-quick" type="file" accept="image/*" capture="environment" class="hidden" />
+          </label>
+          <label class="cursor-pointer py-3.5 px-4 rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 text-white font-extrabold flex flex-col items-center justify-center gap-1.5 shadow-md transition">
+            <i data-lucide="image-plus" class="w-6 h-6"></i>
+            <span>Subir de Galería</span>
+            <input id="input-gallery-quick" type="file" accept="image/*" multiple class="hidden" />
+          </label>
+        </div>
+        <p class="text-[11px] text-slate-500 text-center">Al elegir o tomar la foto se abrirá automáticamente el editor Canvas de recuadros rojos/amarillos y notas técnicas.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================
+       BOTÓN FLOTANTE GLOBAL (+) DE ACCESO RÁPIDO A FORMULARIOS
+       ====================================================================== -->
+  <div id="fab-container" class="fixed bottom-20 lg:bottom-6 right-4 lg:right-6 z-[700] flex flex-col items-end gap-2">
+    <div id="fab-menu" class="hidden flex-col items-end gap-2 mb-1">
+      <button type="button" data-quick-form="location" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-blue-500/70 text-slate-900 dark:text-white shadow-xl text-xs font-extrabold hover:bg-blue-50 dark:hover:bg-slate-800 transition">
+        <span>Nueva Ubicación / Punto KM</span>
+        <span class="w-7 h-7 rounded-lg bg-blue-600 text-white flex items-center justify-center"><i data-lucide="map-pin-plus" class="w-4 h-4"></i></span>
+      </button>
+      <button type="button" data-quick-form="geometry" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-emerald-500/70 text-slate-900 dark:text-white shadow-xl text-xs font-extrabold hover:bg-emerald-50 dark:hover:bg-slate-800 transition">
+        <span>Inspección Geométrica</span>
+        <span class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center"><i data-lucide="ruler" class="w-4 h-4"></i></span>
+      </button>
+      <button type="button" data-quick-form="component" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-amber-500/70 text-slate-900 dark:text-white shadow-xl text-xs font-extrabold hover:bg-amber-50 dark:hover:bg-slate-800 transition">
+        <span>Alta de Herrajes / Inventario</span>
+        <span class="w-7 h-7 rounded-lg bg-amber-500 text-slate-950 flex items-center justify-center"><i data-lucide="wrench" class="w-4 h-4"></i></span>
+      </button>
+      <button type="button" data-quick-form="photo" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border-2 border-red-500/70 text-slate-900 dark:text-white shadow-xl text-xs font-extrabold hover:bg-red-50 dark:hover:bg-slate-800 transition">
+        <span>Foto con Recuadro Rojo/Amarillo</span>
+        <span class="w-7 h-7 rounded-lg bg-red-600 text-white flex items-center justify-center"><i data-lucide="camera" class="w-4 h-4"></i></span>
+      </button>
+    </div>
+    <button id="fab-toggle" type="button" class="w-14 h-14 rounded-full bg-blue-600 hover:bg-blue-700 text-white shadow-2xl shadow-blue-900/50 border-2 border-white dark:border-slate-900 flex items-center justify-center transition-transform duration-200" title="Accesos rápidos a formularios">
+      <i data-lucide="plus" class="w-7 h-7"></i>
+    </button>
+  </div>
+
+  <!-- TOAST NOTIFICATIONS -->
+  <div id="toast-container" class="fixed top-16 lg:top-4 right-4 z-[2000] space-y-2 pointer-events-none max-w-sm w-full px-3 sm:px-0"></div>
+
+  <!-- ======================================================================
+       LIBRERÍAS EXTERNAS VÍA CDN (CERO NODE.JS)
+       ====================================================================== -->
+  <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/dexie@4.0.10/dist/dexie.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lz-string@1.5.0/libs/lz-string.min.js"></script>
+
+  <!-- Módulos de la Aplicación (Clásicos para compatibilidad total con file://) -->
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

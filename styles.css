@@ -1,0 +1,225 @@
+/* ==========================================================================
+   TrackInspect GIS — Estilos de Alto Contraste para Campo (Día / Modo Oscuro)
+   ========================================================================== */
+
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+}
+
+html, body {
+  font-family: var(--font-sans);
+  overscroll-behavior-y: none;
+}
+
+.font-mono-tech {
+  font-family: var(--font-mono);
+}
+
+/* Scrollbar limpio y discreto */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}
+
+/* Leaflet overrides para modo campo y modo oscuro */
+#map {
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans) !important;
+  background: #cbd5e1;
+}
+.dark .leaflet-container {
+  background: #0f172a;
+}
+
+/* Filtro sutil en capa OSM cuando el usuario activa Modo Oscuro */
+.dark .osm-dark-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+}
+
+/* Pines ferroviarios personalizados con código de color */
+.track-pin-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.track-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform: translate(-50%, -100%);
+  cursor: pointer;
+  user-select: none;
+}
+
+.track-pin-badge {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  margin-bottom: 3px;
+}
+
+.track-pin-dot {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  transition: transform 0.15s ease;
+}
+
+.track-pin:hover .track-pin-dot {
+  transform: scale(1.18);
+}
+
+.track-pin-dot.optimo {
+  background: #16a34a;
+}
+.track-pin-dot.precaucion {
+  background: #eab308;
+}
+.track-pin-dot.critico {
+  background: #dc2626;
+}
+
+.track-pin-dot.critico::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: 9999px;
+  border: 3px solid rgba(220, 38, 38, 0.75);
+  animation: pulse-critical 1.8s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+}
+
+@keyframes pulse-critical {
+  0% { transform: scale(0.85); opacity: 0.9; }
+  70% { transform: scale(1.55); opacity: 0; }
+  100% { transform: scale(1.55); opacity: 0; }
+}
+
+/* Marcador GPS en tiempo real */
+.gps-pulse-dot {
+  width: 18px;
+  height: 18px;
+  background: #2563eb;
+  border: 3px solid #ffffff;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.28);
+}
+
+/* Lienzo del editor fotográfico */
+#photo-canvas {
+  touch-action: none;
+  cursor: crosshair;
+  max-width: 100%;
+  max-height: 60vh;
+  display: block;
+  margin: 0 auto;
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+}
+
+#photo-canvas.mode-select {
+  cursor: default;
+}
+
+/* Botones de navegación activos */
+.nav-item.active {
+  background-color: #2563eb;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+}
+.dark .nav-item.active {
+  background-color: #3b82f6;
+  color: #ffffff;
+}
+
+.mobile-nav-item.active {
+  color: #2563eb;
+}
+.dark .mobile-nav-item.active {
+  color: #60a5fa;
+}
+
+/* Cursor especial cuando está activo el modo "Click en Mapa para Agregar Punto" */
+.map-add-mode #map,
+.map-add-mode .leaflet-grab {
+  cursor: crosshair !important;
+}
+
+/* Transición suave para paneles */
+.drawer-enter {
+  animation: slideInRight 0.22s ease-out forwards;
+}
+
+@keyframes slideInRight {
+  from { transform: translateX(24px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+/* Etiquetas de estado de alto contraste (legibles bajo luz solar) */
+.badge-optimo {
+  background-color: #dcfce7;
+  color: #14532d;
+  border: 1.5px solid #16a34a;
+}
+.dark .badge-optimo {
+  background-color: rgba(22, 163, 74, 0.22);
+  color: #86efac;
+  border: 1.5px solid #22c55e;
+}
+
+.badge-precaucion {
+  background-color: #fef9c3;
+  color: #713f12;
+  border: 1.5px solid #ca8a04;
+}
+.dark .badge-precaucion {
+  background-color: rgba(234, 179, 8, 0.22);
+  color: #fde047;
+  border: 1.5px solid #eab308;
+}
+
+.badge-critico {
+  background-color: #fee2e2;
+  color: #7f1d1d;
+  border: 1.5px solid #dc2626;
+}
+.dark .badge-critico {
+  background-color: rgba(220, 38, 38, 0.25);
+  color: #fca5a5;
+  border: 1.5px solid #ef4444;
+}
+
+/* Safe area padding para barra inferior móvil */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
