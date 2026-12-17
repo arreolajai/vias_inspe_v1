@@ -15,7 +15,7 @@
  */
 
 const APP_CACHE_PREFIX = 'trackinspect-gis-';
-const APP_CACHE = 'trackinspect-gis-v8';
+const APP_CACHE = 'trackinspect-gis-v9';
 const MAP_TILES_CACHE = 'trackinspect-map-tiles-v1';
 const MAX_CACHED_TILES = 3500; // Límite de seguridad para no saturar cuota del dispositivo
 

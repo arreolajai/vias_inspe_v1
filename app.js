@@ -307,27 +307,35 @@
   // =========================================================================
   function initMap() {
     state.map = L.map('map', {
-      center: [25.60, -100.55],
-      zoom: 10,
+      center: [26.25, -100.85],
+      zoom: 8,
+      minZoom: 3,
+      maxZoom: 19,
+      maxBounds: [[-85, -180], [85, 180]],
+      maxBoundsViscosity: 0.9,
       zoomControl: true
     });
 
-    // Capa Calle: Esri World Street Map (funciona desde file:/// sin API key y sin bloqueos de Referer)
+    // Capa Calle: Esri World Street Map (maxNativeZoom: 17 evita teselas "Map data not yet available" al acercar)
     state.tileStreet = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
       {
+        maxNativeZoom: 17,
         maxZoom: 19,
+        noWrap: true,
         crossOrigin: true,
         attribution: '&copy; Esri &mdash; World Street Map',
         className: 'osm-dark-tiles'
       }
     );
 
-    // Capa Satélite: Esri World Imagery
+    // Capa Satélite: Esri World Imagery (maxNativeZoom: 17 garantiza imagen continua incluso al zoom 19)
     state.tileSatellite = L.tileLayer(
       'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
       {
+        maxNativeZoom: 17,
         maxZoom: 19,
+        noWrap: true,
         crossOrigin: true,
         attribution: '&copy; Esri World Imagery'
       }
@@ -446,10 +454,26 @@
     });
   }
 
+  function isValidLatLon(lat, lon) {
+    const la = Number(lat);
+    const lo = Number(lon);
+    return !isNaN(la) && !isNaN(lo) && Math.abs(la) <= 85 && Math.abs(lo) <= 180;
+  }
+
   function fitMapToAllLocations() {
     if (!state.map || !state.locations.length) return;
-    const bounds = L.latLngBounds(state.locations.map((l) => [l.lat, l.lon]));
-    state.map.fitBounds(bounds, { padding: [55, 55], maxZoom: 14 });
+    const validLocs = state.locations.filter((l) => isValidLatLon(l.lat, l.lon));
+    if (!validLocs.length) {
+      state.map.setView([26.25, -100.85], 8);
+      showToast('Hay ubicaciones con coordenadas fuera de rango (Lat debe estar entre -85 y 85). Edítalas para verlas en el mapa.', 'warning', 6000);
+      return;
+    }
+    if (validLocs.length === 1) {
+      state.map.setView([validLocs[0].lat, validLocs[0].lon], 14);
+      return;
+    }
+    const bounds = L.latLngBounds(validLocs.map((l) => [l.lat, l.lon]));
+    state.map.fitBounds(bounds, { padding: [55, 55], maxZoom: 15 });
   }
 
   function focusLocationOnMap(locationId, drawerTab = 'geometry') {
@@ -459,7 +483,12 @@
     switchView('map');
     setTimeout(() => {
       state.map.invalidateSize();
-      state.map.setView([loc.lat, loc.lon], 14, { animate: true });
+      if (isValidLatLon(loc.lat, loc.lon)) {
+        state.map.setView([loc.lat, loc.lon], 15, { animate: true });
+      } else {
+        state.map.setView([26.25, -100.85], 8);
+        showToast(`Coordenada inválida en ${loc.km} (Lat: ${loc.lat}, Lon: ${loc.lon}). Haz clic en el lápiz para corregirla.`, 'warning', 6000);
+      }
       openLocationDrawer(loc.id, drawerTab);
     }, 100);
   }
@@ -840,8 +869,22 @@
     // Si el usuario pegó una coordenada en Google Earth DMS, asegurar conversión final antes de guardar
     const geRaw = $('#loc-google-earth').value.trim();
     const geParsed = geRaw ? parseGoogleEarthLocation(geRaw) : null;
-    const finalLat = geParsed ? geParsed.lat : Number($('#loc-lat').value);
-    const finalLon = geParsed ? geParsed.lon : Number($('#loc-lon').value);
+    let finalLat = geParsed ? geParsed.lat : Number($('#loc-lat').value);
+    let finalLon = geParsed ? geParsed.lon : Number($('#loc-lon').value);
+
+    // Si Latitud y Longitud fueron invertidas accidentalmente (ej. Lat = -101.46, Lon = 26.91), advertir
+    if (!isValidLatLon(finalLat, finalLon)) {
+      if (isValidLatLon(finalLon, finalLat)) {
+        showToast('Parece que Latitud y Longitud están invertidas. Corrigiendo automáticamente...', 'warning', 4500);
+        const tmp = finalLat;
+        finalLat = finalLon;
+        finalLon = tmp;
+      } else {
+        showToast('Coordenadas fuera de rango: Latitud debe estar entre -85 y 85, y Longitud entre -180 y 180.', 'error', 5500);
+        return;
+      }
+    }
+
     const finalDMS = geParsed ? geParsed.dms : formatGoogleEarthDMS(finalLat, finalLon);
     const precInput = $('#loc-precision').value;
     const elevInput = $('#loc-elevation').value;
