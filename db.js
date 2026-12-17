@@ -1,5 +1,5 @@
 /**
- * TrackInspect GIS - Capa de Datos Local (Dexie.js / IndexedDB) y Motor Normativo SICT / ARTF / AREMA
+ * INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA - Capa de Datos Local (Dexie.js / IndexedDB) y Motor Normativo SICT / ARTF / AREMA
  * Cero dependencias de Node.js - Compatible con file:// y servidores web estáticos.
  */
 
@@ -50,6 +50,109 @@
       return `KM ${String(km).padStart(3, '0')}+${String(m).padStart(3, '0')}`;
     }
     return str;
+  }
+
+  /**
+   * Convierte Latitud/Longitud decimal al formato "Location" de Google Earth (DMS).
+   * Ejemplo: 26.915867, -101.462428 -> 26°54'57.12"N 101°27'44.74"W
+   */
+  function decimalToDmsPart(value, posHem, negHem) {
+    const num = Number(value);
+    if (isNaN(num)) return '';
+    const hem = num >= 0 ? posHem : negHem;
+    const abs = Math.abs(num);
+    let deg = Math.floor(abs);
+    const minFloat = (abs - deg) * 60;
+    let min = Math.floor(minFloat);
+    let sec = Number(((minFloat - min) * 60).toFixed(2));
+    if (sec >= 60) {
+      sec = 0;
+      min += 1;
+    }
+    if (min >= 60) {
+      min = 0;
+      deg += 1;
+    }
+    const minStr = String(min).padStart(2, '0');
+    const secStr = sec.toFixed(2).padStart(5, '0');
+    return `${deg}°${minStr}'${secStr}"${hem}`;
+  }
+
+  function formatGoogleEarthDMS(lat, lon) {
+    const la = Number(lat);
+    const lo = Number(lon);
+    if (isNaN(la) || isNaN(lo)) return '';
+    return `${decimalToDmsPart(la, 'N', 'S')} ${decimalToDmsPart(lo, 'E', 'W')}`;
+  }
+
+  /**
+   * Interpreta una coordenada en formato Google Earth DMS (ej. 26°54'57.12"N 101°27'44.74"W),
+   * grados-minutos decimales, o grados decimales (ej. 26.915867, -101.462428).
+   * Retorna { lat, lon, dms } o null si el formato es inválido.
+   */
+  function parseGoogleEarthLocation(input) {
+    if (!input || typeof input !== 'string') return null;
+    const normalized = input
+      .trim()
+      .replace(/[º]/g, '°')
+      .replace(/[′’`´]/g, "'")
+      .replace(/[″“”]/g, '"')
+      .replace(/\s+/g, ' ');
+
+    if (!normalized) return null;
+
+    // 1. Formato Google Earth DMS (soporta N/S/E/W y O de Oeste, antes o después del número)
+    const dmsPattern = /([NSWEOnsewo])?\s*(\d{1,3})\s*°\s*(\d{1,2})\s*'\s*(\d{1,2}(?:[.,]\d+)?)\s*"?\s*([NSWEOnsewo])?/g;
+    const matches = [...normalized.matchAll(dmsPattern)];
+
+    if (matches.length >= 2) {
+      let lat = null;
+      let lon = null;
+
+      for (const m of matches.slice(0, 2)) {
+        const dir = (m[5] || m[1] || '').toUpperCase();
+        const deg = parseFloat(m[2]);
+        const min = parseFloat(m[3]);
+        const sec = parseFloat(String(m[4]).replace(',', '.'));
+        if (isNaN(deg) || isNaN(min) || isNaN(sec) || min >= 60 || sec >= 60) return null;
+
+        let dec = deg + min / 60 + sec / 3600;
+        if (dir === 'S' || dir === 'W' || dir === 'O') dec = -dec;
+
+        if (dir === 'N' || dir === 'S') {
+          lat = dec;
+        } else if (dir === 'E' || dir === 'W' || dir === 'O') {
+          lon = dec;
+        } else if (lat === null) {
+          lat = dec;
+        } else {
+          lon = dec;
+        }
+      }
+
+      if (lat !== null && lon !== null && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        const latR = Number(lat.toFixed(6));
+        const lonR = Number(lon.toFixed(6));
+        return { lat: latR, lon: lonR, dms: formatGoogleEarthDMS(latR, lonR) };
+      }
+    }
+
+    // 2. Fallback: par decimal directo (ej. "26.915867, -101.462428" o "26.915867N 101.462428W")
+    const decPattern = /^([+-]?\d{1,2}(?:\.\d+)?)\s*°?\s*([NSns])?[\s,;]+([+-]?\d{1,3}(?:\.\d+)?)\s*°?\s*([EWOewo])?$/;
+    const dm = normalized.match(decPattern);
+    if (dm) {
+      let lat = parseFloat(dm[1]);
+      let lon = parseFloat(dm[3]);
+      if (dm[2] && dm[2].toUpperCase() === 'S') lat = -Math.abs(lat);
+      if (dm[4] && ['W', 'O'].includes(dm[4].toUpperCase())) lon = -Math.abs(lon);
+      if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+        const latR = Number(lat.toFixed(6));
+        const lonR = Number(lon.toFixed(6));
+        return { lat: latR, lon: lonR, dms: formatGoogleEarthDMS(latR, lonR) };
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -268,14 +371,14 @@
       }
 
       // Sello de cámara de campo
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
-      ctx.fillRect(10, 10, 310, 44);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+      ctx.fillRect(10, 10, 470, 44);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = 'bold 13px monospace';
-      ctx.fillText(`TRACKINSPECT GIS • ${config.km}`, 20, 29);
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA • ${config.km}`, 18, 28);
       ctx.fillStyle = '#cbd5e1';
       ctx.font = '11px monospace';
-      ctx.fillText(`${config.coords} • ${config.date}`, 20, 46);
+      ctx.fillText(`${config.coords} • ${config.date}`, 18, 45);
 
       const originalDataUrl = canvas.toDataURL('image/jpeg', 0.85);
 
@@ -699,6 +802,8 @@
     NOMINAL_GAUGE,
     parseKmToNumeric,
     formatKm,
+    formatGoogleEarthDMS,
+    parseGoogleEarthLocation,
     evaluateGeometry,
     evaluateComponentRules,
     recalculateLocationStatus,

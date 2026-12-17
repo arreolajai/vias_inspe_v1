@@ -1,5 +1,5 @@
 /**
- * TrackInspect GIS — Lógica Principal de Aplicación (ES6+ Puro, Cero Node.js)
+ * INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA — Lógica Principal de Aplicación (ES6+ Puro, Cero Node.js)
  * Módulos: Mapa GIS (Leaflet), Inventario Normativo (SICT/ARTF/AREMA),
  * Editor Canvas de Recuadros (Rojo/Amarillo), Tablero KPIs (Chart.js),
  * Reportes PDF (jsPDF + html2canvas), Respaldos (LZ-String) y Excel (SheetJS).
@@ -14,6 +14,8 @@
     NOMINAL_GAUGE,
     parseKmToNumeric,
     formatKm,
+    formatGoogleEarthDMS,
+    parseGoogleEarthLocation,
     evaluateGeometry,
     evaluateComponentRules,
     recalculateLocationStatus,
@@ -553,7 +555,13 @@
     badge.textContent = statusLabel(loc.status);
     badge.className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold uppercase tracking-wide ${statusBadgeClass(loc.status)}`;
     $('#drawer-subtitle').textContent = `${loc.linea} • ${loc.division}${loc.subdivision ? ' • ' + loc.subdivision : ''}`;
-    $('#drawer-coords').textContent = `GPS: ${Number(loc.lat).toFixed(6)}, ${Number(loc.lon).toFixed(6)}${loc.precision ? ` (±${loc.precision}m)` : ''}`;
+    const dmsText = loc.locationDMS || formatGoogleEarthDMS(loc.lat, loc.lon);
+    const elevText = loc.elevation !== undefined && loc.elevation !== null && loc.elevation !== '' ? ` • Elev: ${loc.elevation} m` : '';
+    const precText = loc.precision ? ` (±${loc.precision} m)` : '';
+    $('#drawer-coords').innerHTML = `
+      <span class="block text-emerald-700 dark:text-emerald-400 font-bold">Location (Google Earth): ${escapeHtml(dmsText)}</span>
+      <span class="block">Decimal: ${Number(loc.lat).toFixed(6)}, ${Number(loc.lon).toFixed(6)}${escapeHtml(precText)}${escapeHtml(elevText)}</span>
+    `;
     $('#drawer-inv-count').textContent = `(${invItems.length})`;
     $('#drawer-photo-count').textContent = `(${locPhotos.length})`;
 
@@ -709,6 +717,39 @@
   // =========================================================================
   // MÓDULO 3: FORMULARIOS DE UBICACIÓN E INVENTARIO NORMATIVO
   // =========================================================================
+  function syncGoogleEarthFromLatLon() {
+    const lat = parseFloat($('#loc-lat').value);
+    const lon = parseFloat($('#loc-lon').value);
+    const geInput = $('#loc-google-earth');
+    const geStatus = $('#loc-ge-status');
+    if (!isNaN(lat) && !isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
+      const dms = formatGoogleEarthDMS(lat, lon);
+      geInput.value = dms;
+      geStatus.className = 'text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 mt-1';
+      geStatus.textContent = `✓ Sincronizado: ${dms} ↔ (${lat.toFixed(6)}, ${lon.toFixed(6)})`;
+    }
+  }
+
+  function syncLatLonFromGoogleEarth() {
+    const raw = $('#loc-google-earth').value.trim();
+    const geStatus = $('#loc-ge-status');
+    if (!raw) {
+      geStatus.className = 'text-[11px] text-slate-500 dark:text-slate-400 mt-1';
+      geStatus.textContent = 'Pega el campo "Location" de Google Earth (DMS) o edita Latitud y Longitud decimales.';
+      return;
+    }
+    const parsed = parseGoogleEarthLocation(raw);
+    if (parsed) {
+      $('#loc-lat').value = parsed.lat.toFixed(6);
+      $('#loc-lon').value = parsed.lon.toFixed(6);
+      geStatus.className = 'text-[11px] font-bold text-emerald-700 dark:text-emerald-400 mt-1';
+      geStatus.textContent = `✓ Coordenada Google Earth reconocida → Lat: ${parsed.lat.toFixed(6)}, Lon: ${parsed.lon.toFixed(6)}`;
+    } else {
+      geStatus.className = 'text-[11px] font-semibold text-amber-700 dark:text-amber-400 mt-1';
+      geStatus.textContent = 'Formato esperado: 26°54\'57.12"N 101°27\'44.74"W (o grados decimales)';
+    }
+  }
+
   function openLocationModal(locationId = null, presetCoords = null) {
     const form = $('#form-location');
     form.reset();
@@ -726,6 +767,9 @@
       $('#loc-trazado').value = loc.trazado || 'Tangente';
       $('#loc-lat').value = loc.lat;
       $('#loc-lon').value = loc.lon;
+      $('#loc-google-earth').value = loc.locationDMS || formatGoogleEarthDMS(loc.lat, loc.lon);
+      $('#loc-precision').value = loc.precision ?? '';
+      $('#loc-elevation').value = loc.elevation ?? '';
       $('#loc-escantillon').value = loc.escantillon ?? 1435;
       $('#loc-peralte').value = loc.peralte ?? 0;
       $('#loc-alabeo').value = loc.alabeo ?? 0;
@@ -744,6 +788,9 @@
       const center = presetCoords || (state.map ? { lat: state.map.getCenter().lat, lon: state.map.getCenter().lng } : { lat: 25.60, lon: -100.55 });
       $('#loc-lat').value = Number(center.lat).toFixed(6);
       $('#loc-lon').value = Number(center.lon).toFixed(6);
+      $('#loc-google-earth').value = formatGoogleEarthDMS(center.lat, center.lon);
+      $('#loc-precision').value = state.lastGps ? state.lastGps.accuracy : '';
+      $('#loc-elevation').value = '';
       $('#loc-escantillon').value = 1435;
       $('#loc-peralte').value = 0;
       $('#loc-alabeo').value = 2;
@@ -751,6 +798,7 @@
       $('#loc-fecha').value = todayStr();
     }
 
+    syncGoogleEarthFromLatLon();
     updateLocationGeometryLiveAlert();
     openModal('modal-location');
   }
@@ -789,6 +837,15 @@
     const claseVia = Number($('#loc-clase').value);
     const geom = evaluateGeometry(escantillon, peralte, alabeo, claseVia);
 
+    // Si el usuario pegó una coordenada en Google Earth DMS, asegurar conversión final antes de guardar
+    const geRaw = $('#loc-google-earth').value.trim();
+    const geParsed = geRaw ? parseGoogleEarthLocation(geRaw) : null;
+    const finalLat = geParsed ? geParsed.lat : Number($('#loc-lat').value);
+    const finalLon = geParsed ? geParsed.lon : Number($('#loc-lon').value);
+    const finalDMS = geParsed ? geParsed.dms : formatGoogleEarthDMS(finalLat, finalLon);
+    const precInput = $('#loc-precision').value;
+    const elevInput = $('#loc-elevation').value;
+
     const record = {
       code: `${($('#loc-linea').value || 'LN').slice(0, 3).toUpperCase()}-${kmFormatted.replace(/[^\d]/g, '')}`,
       linea: $('#loc-linea').value.trim(),
@@ -798,9 +855,11 @@
       kmNumeric: kmNum,
       claseVia,
       trazado: $('#loc-trazado').value,
-      lat: Number($('#loc-lat').value),
-      lon: Number($('#loc-lon').value),
-      precision: state.lastGps ? state.lastGps.accuracy : 3.5,
+      lat: finalLat,
+      lon: finalLon,
+      locationDMS: finalDMS,
+      precision: precInput !== '' ? Number(precInput) : state.lastGps ? state.lastGps.accuracy : 3.5,
+      elevation: elevInput !== '' ? Number(elevInput) : null,
       status: geom.status,
       escantillon,
       peralte,
@@ -1770,10 +1829,10 @@
       ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
       ctx.fillRect(0, canvas.height - stampH, canvas.width, stampH);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = `bold ${Math.max(11, Math.round(stampH * 0.48))}px monospace`;
+      ctx.font = `bold ${Math.max(9, Math.round(stampH * 0.4))}px monospace`;
       ctx.textBaseline = 'middle';
       ctx.fillText(
-        `TRACKINSPECT GIS | ${loc.km} | ${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)} | ${new Date().toLocaleDateString('es-MX')}`,
+        `INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA | ${loc.km} | ${Number(loc.lat).toFixed(5)}, ${Number(loc.lon).toFixed(5)} | ${new Date().toLocaleDateString('es-MX')}`,
         12,
         canvas.height - stampH / 2
       );
@@ -2253,9 +2312,9 @@
     doc.rect(0, 0, pageW, 30, 'F');
     doc.setTextColor(255, 255, 255);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(15);
-    doc.text('TRACKINSPECT GIS', margin, 12);
-    doc.setFontSize(10);
+    doc.setFontSize(11.5);
+    doc.text('INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA', margin, 12);
+    doc.setFontSize(9.5);
     doc.setTextColor(147, 197, 253);
     doc.text(reportTitle, margin, 19);
     doc.setFont('helvetica', 'normal');
@@ -2356,20 +2415,24 @@
     doc.text('2. GEORREFERENCIACION GPS Y MEDICIONES GEOMETRICAS (SICT / AREMA)', margin, y);
     y += 3;
 
-    const locTableRows = locs.map((l) => [
-      l.km,
-      `${l.linea}\n${l.division}`,
-      `Cl. ${l.claseVia}\n${l.trazado}`,
-      `${Number(l.lat).toFixed(5)},\n${Number(l.lon).toFixed(5)}`,
-      `${l.escantillon} mm`,
-      `${l.peralte || 0} / ${l.alabeo || 0}`,
-      statusLabel(l.status).toUpperCase()
-    ]);
+    const locTableRows = locs.map((l) => {
+      const dms = l.locationDMS || formatGoogleEarthDMS(l.lat, l.lon);
+      const elevStr = l.elevation !== undefined && l.elevation !== null && l.elevation !== '' ? `\nElev: ${l.elevation} m` : '';
+      return [
+        l.km,
+        `${l.linea}\n${l.division}`,
+        `Cl. ${l.claseVia}\n${l.trazado}`,
+        `${dms}\n(${Number(l.lat).toFixed(5)}, ${Number(l.lon).toFixed(5)})${elevStr}`,
+        `${l.escantillon} mm`,
+        `${l.peralte || 0} / ${l.alabeo || 0}`,
+        statusLabel(l.status).toUpperCase()
+      ];
+    });
 
     if (typeof doc.autoTable === 'function') {
       doc.autoTable({
         startY: y,
-        head: [['KM', 'Línea / Div.', 'Clase / Trazado', 'Coord. GPS', 'Trocha', 'Per / Alab', 'Estado']],
+        head: [['KM', 'Línea / Div.', 'Clase / Trazado', 'Location (Google Earth) / GPS', 'Trocha', 'Per / Alab', 'Estado']],
         body: locTableRows,
         margin: { left: margin, right: margin },
         styles: { fontSize: 7.5, cellPadding: 2.2 },
@@ -2510,11 +2573,11 @@
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(100, 116, 139);
-      doc.text('TrackInspect GIS — Sistema Offline-First de Inspección Ferroviaria SICT / ARTF / AREMA', margin, pageH - 8);
+      doc.text('INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA — Inspección Ferroviaria SICT / ARTF / AREMA', margin, pageH - 8);
       doc.text(`Página ${p} de ${pageCount}`, pageW - margin, pageH - 8, { align: 'right' });
     }
 
-    const filename = `TrackInspect_Dictamen_${overrideLocationId ? locs[0].km.replace(/\s+/g, '') : todayStr()}.pdf`;
+    const filename = `Inspeccion_Vias_Greembier_Gimsa_Dictamen_${overrideLocationId ? locs[0].km.replace(/\s+/g, '') : todayStr()}.pdf`;
     doc.save(filename);
     showToast(`Dictamen PDF descargado: ${filename}`, 'success');
   }
@@ -2540,7 +2603,7 @@
       const compressed = window.LZString.compressToBase64(rawJson);
 
       const envelope = {
-        app: 'TrackInspect GIS',
+        app: 'INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA',
         version: 1,
         compressed: true,
         algorithm: 'LZString-Base64',
@@ -2557,7 +2620,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `TrackInspect_Respaldo_${todayStr()}.json`;
+      a.download = `Inspeccion_Vias_Greembier_Gimsa_Respaldo_${todayStr()}.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Respaldo comprimido (.json) exportado con éxito.', 'success');
@@ -2736,8 +2799,11 @@
       Cadenamiento_KM: l.km,
       Clase_Via: l.claseVia,
       Tipo_Trazado: l.trazado,
+      Location_Google_Earth: l.locationDMS || formatGoogleEarthDMS(l.lat, l.lon),
       Latitud: l.lat,
       Longitud: l.lon,
+      Precision_m: l.precision ?? '',
+      Elevacion_m: l.elevation ?? '',
       Escantillon_mm: l.escantillon,
       Peralte_mm: l.peralte || 0,
       Alabeo_mm: l.alabeo || 0,
@@ -2815,7 +2881,7 @@
       'Hallazgos_Criticos'
     );
 
-    const fname = `TrackInspect_Inventario_${todayStr()}.xlsx`;
+    const fname = `Inspeccion_Vias_Greembier_Gimsa_Inventario_${todayStr()}.xlsx`;
     XLSX.writeFile(wb, fname);
     showToast(`Libro Excel exportado: ${fname}`, 'success');
   }
@@ -2832,8 +2898,11 @@
         Cadenamiento_KM: 'KM 045+500',
         Clase_Via: 4,
         Tipo_Trazado: 'Tangente',
-        Latitud: 25.4421,
-        Longitud: -100.9215,
+        Location_Google_Earth: '26°54\'57.12"N 101°27\'44.74"W',
+        Latitud: 26.915867,
+        Longitud: -101.462428,
+        Precision_m: 4,
+        Elevacion_m: 604.32,
         Escantillon_mm: 1435,
         Peralte_mm: 0,
         Alabeo_mm: 2,
@@ -2857,7 +2926,7 @@
 
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tplLocs), 'Ubicaciones_Via');
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(tplInv), 'Inventario_Herrajes');
-    XLSX.writeFile(wb, 'TrackInspect_Plantilla_Carga.xlsx');
+    XLSX.writeFile(wb, 'Inspeccion_Vias_Greembier_Gimsa_Plantilla_Carga.xlsx');
     showToast('Plantilla Excel vacía descargada.', 'success');
   }
 
@@ -2876,8 +2945,11 @@
       if (wb.Sheets['Ubicaciones_Via']) {
         const rows = XLSX.utils.sheet_to_json(wb.Sheets['Ubicaciones_Via']);
         for (const r of rows) {
-          if (!r.Cadenamiento_KM && !r.Latitud) continue;
+          if (!r.Cadenamiento_KM && !r.Latitud && !r.Location_Google_Earth) continue;
           const km = formatKm(r.Cadenamiento_KM || 'KM 000+000');
+          const geParsed = r.Location_Google_Earth ? parseGoogleEarthLocation(String(r.Location_Google_Earth)) : null;
+          const latVal = r.Latitud !== undefined && r.Latitud !== '' ? Number(r.Latitud) : geParsed ? geParsed.lat : 25.55;
+          const lonVal = r.Longitud !== undefined && r.Longitud !== '' ? Number(r.Longitud) : geParsed ? geParsed.lon : -100.65;
           const escantillon = Number(r.Escantillon_mm || 1435);
           const peralte = Number(r.Peralte_mm || 0);
           const alabeo = Number(r.Alabeo_mm || 0);
@@ -2893,9 +2965,11 @@
             kmNumeric: parseKmToNumeric(km),
             claseVia,
             trazado: String(r.Tipo_Trazado || 'Tangente'),
-            lat: Number(r.Latitud || 25.55),
-            lon: Number(r.Longitud || -100.65),
-            precision: 5,
+            lat: latVal,
+            lon: lonVal,
+            locationDMS: geParsed ? geParsed.dms : formatGoogleEarthDMS(latVal, lonVal),
+            precision: r.Precision_m !== undefined && r.Precision_m !== '' ? Number(r.Precision_m) : 5,
+            elevation: r.Elevacion_m !== undefined && r.Elevacion_m !== '' ? Number(r.Elevacion_m) : null,
             status: geom.status,
             escantillon,
             peralte,
@@ -3248,7 +3322,7 @@
         state.deferredInstallPrompt.prompt();
         const choice = await state.deferredInstallPrompt.userChoice;
         if (choice.outcome === 'accepted') {
-          showToast('TrackInspect GIS instalada como aplicación.', 'success');
+          showToast('INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA instalada como aplicación.', 'success');
         }
         state.deferredInstallPrompt = null;
         installBtn.classList.add('hidden');
@@ -3414,8 +3488,12 @@
       });
     });
 
-    // Modal Ubicación
+    // Modal Ubicación (incluye sincronización bidireccional Google Earth DMS <-> Lat/Lon)
     $('#form-location').addEventListener('submit', saveLocationForm);
+    $('#loc-google-earth').addEventListener('input', syncLatLonFromGoogleEarth);
+    $('#loc-google-earth').addEventListener('paste', () => setTimeout(syncLatLonFromGoogleEarth, 10));
+    $('#loc-lat').addEventListener('input', syncGoogleEarthFromLatLon);
+    $('#loc-lon').addEventListener('input', syncGoogleEarthFromLatLon);
     ['#loc-escantillon', '#loc-peralte', '#loc-alabeo', '#loc-clase'].forEach((sel) => {
       $(sel).addEventListener('input', updateLocationGeometryLiveAlert);
       $(sel).addEventListener('change', updateLocationGeometryLiveAlert);
@@ -3424,15 +3502,19 @@
       if (state.lastGps) {
         $('#loc-lat').value = state.lastGps.lat.toFixed(6);
         $('#loc-lon').value = state.lastGps.lon.toFixed(6);
+        $('#loc-precision').value = state.lastGps.accuracy;
+        syncGoogleEarthFromLatLon();
         showToast('Coordenadas GPS cargadas en el formulario.', 'success');
       } else if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
             $('#loc-lat').value = pos.coords.latitude.toFixed(6);
             $('#loc-lon').value = pos.coords.longitude.toFixed(6);
+            $('#loc-precision').value = Math.round(pos.coords.accuracy);
+            syncGoogleEarthFromLatLon();
             showToast(`GPS fijado (±${Math.round(pos.coords.accuracy)} m)`, 'success');
           },
-          () => showToast('GPS no disponible. Ingresa coordenadas o haz clic en el mapa.', 'warning')
+          () => showToast('GPS no disponible. Ingresa coordenadas o pega Location de Google Earth.', 'warning')
         );
       }
     });

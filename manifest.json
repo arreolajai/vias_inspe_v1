@@ -1,6 +1,6 @@
 {
-  "name": "TrackInspect GIS — Inspección Ferroviaria SICT / ARTF / AREMA",
-  "short_name": "TrackInspect GIS",
+  "name": "INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA",
+  "short_name": "VIAS GREEMBIER GIMSA",
   "description": "Aplicación PWA Offline-First para monitoreo en campo, inspección normativa geométrica e inventario georreferenciado de vías ferroviarias.",
   "start_url": "./index.html",
   "scope": "./",

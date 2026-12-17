@@ -1061,19 +1061,44 @@
           </div>
         </div>
 
-        <!-- Coordenadas GPS -->
-        <div class="p-3 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <!-- Coordenadas GPS y Formato Google Earth (Location DMS) -->
+        <div class="p-3.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-3">
           <div>
-            <label class="block font-bold mb-1">Latitud *</label>
-            <input id="loc-lat" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <label for="loc-google-earth" class="font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                <i data-lucide="globe-2" class="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400"></i>
+                Location (Formato Google Earth)
+              </label>
+              <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-900/50 text-emerald-800 dark:text-emerald-300">Sincronización automática ↔ Lat/Lon</span>
+            </div>
+            <input id="loc-google-earth" type="text" placeholder='Ej. 26°54&#39;57.12"N 101°27&#39;44.74"W' class="w-full font-mono-tech rounded-lg border-2 border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-3 py-2 font-bold text-slate-900 dark:text-white focus:border-emerald-500 outline-none" />
+            <div id="loc-ge-status" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Pega el campo "Location" de Google Earth (DMS) o edita Latitud y Longitud decimales.</div>
           </div>
-          <div>
-            <label class="block font-bold mb-1">Longitud *</label>
-            <input id="loc-lon" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+            <div>
+              <label class="block font-bold mb-1">Latitud (Decimal) *</label>
+              <input id="loc-lat" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1">Longitud (Decimal) *</label>
+              <input id="loc-lon" required type="number" step="0.000001" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+            </div>
+            <button type="button" id="btn-loc-use-gps" class="py-2 px-3 rounded-lg bg-slate-900 dark:bg-blue-600 hover:opacity-90 text-white font-bold flex items-center justify-center gap-1.5">
+              <i data-lucide="crosshair" class="w-4 h-4"></i> Usar GPS actual
+            </button>
           </div>
-          <button type="button" id="btn-loc-use-gps" class="py-2 px-3 rounded-lg bg-slate-900 dark:bg-blue-600 hover:opacity-90 text-white font-bold flex items-center justify-center gap-1.5">
-            <i data-lucide="crosshair" class="w-4 h-4"></i> Usar GPS actual
-          </button>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 border-t border-slate-200 dark:border-slate-700/80">
+            <div>
+              <label class="block font-bold mb-1 text-slate-600 dark:text-slate-300">Precisión / Accuracy (m)</label>
+              <input id="loc-precision" type="number" step="0.1" min="0" placeholder="Ej. 4" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+            </div>
+            <div>
+              <label class="block font-bold mb-1 text-slate-600 dark:text-slate-300">Elevación / Ground elevation (m)</label>
+              <input id="loc-elevation" type="number" step="0.01" placeholder="Ej. 604.32" class="w-full font-mono-tech rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 font-semibold" />
+            </div>
+          </div>
         </div>
 
         <!-- Mediciones Geométricas de Campo -->

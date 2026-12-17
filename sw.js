@@ -1,5 +1,5 @@
 /**
- * TrackInspect GIS — Service Worker Offline-First v2
+ * INSPECCION Y MONITOREO VIAS GREEMBIER GIMSA — Service Worker Offline-First
  *
  * Estrategias de caché:
  * 1. Teselas de mapas Leaflet (CartoDB Voyager / Esri World Imagery Satélite):
@@ -15,7 +15,7 @@
  */
 
 const APP_CACHE_PREFIX = 'trackinspect-gis-';
-const APP_CACHE = 'trackinspect-gis-v6';
+const APP_CACHE = 'trackinspect-gis-v8';
 const MAP_TILES_CACHE = 'trackinspect-map-tiles-v1';
 const MAX_CACHED_TILES = 3500; // Límite de seguridad para no saturar cuota del dispositivo
 
